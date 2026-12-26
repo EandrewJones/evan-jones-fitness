@@ -5,6 +5,7 @@ import SleepCheck from '~/components/SleepCheck'
 import RowSession from '~/components/RowSession'
 import StrengthPlan from '~/components/StrengthPlan'
 import Summary, { StepBack } from '~/components/Summary'
+import YogaSession from '~/components/YogaSession'
 import WeekStrip from '~/components/WeekStrip'
 import {
     finishSession,
@@ -33,7 +34,8 @@ export default function Today() {
     const draft = draftFor(state, today)
     const { type, planned } = draft
     const streak = weekStreak(state.log, today, state.prefs.goal)
-    const morning = draft.finished ? null : morningOf(state, today)
+    const morning =
+        draft.finished || planned === 'off' ? null : morningOf(state, today)
     const logged = state.log.find(s => s.id === draft.sessionId)
 
     return (
@@ -48,7 +50,7 @@ export default function Today() {
                 )}
             </div>
             <WeekStrip log={state.log} today={today} />
-            <KneeCheck today={today} />
+            {state.prefs.knee && <KneeCheck today={today} />}
             <SleepCheck draft={draft} />
             {state.prefs.flare && (
                 <div className="my-3 border-l-2 border-destructive bg-destructive/10 p-3 text-sm">
@@ -70,7 +72,12 @@ export default function Today() {
             )}
             {draft.finished ? (
                 logged ? (
-                    <Summary session={logged} />
+                    <>
+                        <Summary session={logged} />
+                        {logged.type !== 'yoga' && (
+                            <YogaOffer label="Cool down with yoga" />
+                        )}
+                    </>
                 ) : (
                     <Card>
                         <h2 className="font-semibold">Done for today</h2>
@@ -80,14 +87,20 @@ export default function Today() {
                 <Card>
                     <h2 className="text-2xl font-semibold">Rest day</h2>
                     <Dim>
-                        This is when you get stronger. An easy walk is fine.
+                        This is when you get stronger. An easy walk is fine, and
+                        so is gentle yoga.
                     </Dim>
+                    <YogaOffer label="Do some yoga" />
                 </Card>
             ) : type === 'strength' ? (
                 <StrengthPlan draft={draft} />
             ) : (
                 <>
-                    <RowSession key={type} type={type} draft={draft} />
+                    {type === 'yoga' ? (
+                        <YogaSession draft={draft} />
+                    ) : (
+                        <RowSession key={type} type={type} draft={draft} />
+                    )}
                     <BigButton
                         onClick={() => {
                             finishSession()
@@ -100,6 +113,24 @@ export default function Today() {
             )}
             <Swap draft={draft} />
         </>
+    )
+}
+
+function YogaOffer({ label }: { label: string }) {
+    return (
+        <Tap
+            className="w-full"
+            onClick={() => {
+                updateDraft(d => ({
+                    ...blankDraft(d.date, d.planned),
+                    type: 'yoga',
+                    swapped: true,
+                }))
+                window.scrollTo(0, 0)
+            }}
+        >
+            {label}
+        </Tap>
     )
 }
 

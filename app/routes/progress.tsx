@@ -13,6 +13,7 @@ import SessionDetails, { describe, factsOf } from '~/components/SessionDetails'
 import Sheet from '~/components/Sheet'
 import { MOVES, type Move } from '~/lib/moves'
 import { ROUTINES } from '~/lib/routines'
+import { YOGA } from '~/lib/yoga'
 import { muscleSets, recordsIn, rowingByWeek, weekStreak } from '~/lib/stats'
 import { addSession, deleteSession, useStore, useToday } from '~/lib/store'
 import {
@@ -202,7 +203,7 @@ function MoveProgress({ move }: { move: Move }) {
 function SessionRow({ session }: { session: Session }) {
     const { log } = useStore()
     const records = recordsIn(log, session).length
-    const routine = ROUTINES.find(r => r.id === session.routine)
+    const routine = [...ROUTINES, ...YOGA].find(r => r.id === session.routine)
     const facts = factsOf(session)
 
     return (

@@ -72,6 +72,8 @@ export default function Summary({ session }: { session: Session }) {
                         <Tile label="sets" value={sets} />
                         <Tile label="reps" value={reps} />
                     </>
+                ) : session.type === 'yoga' ? (
+                    <Tile label="minutes" value={session.minutes} />
                 ) : (
                     <>
                         <Tile label="minutes" value={session.minutes} />
@@ -121,14 +123,18 @@ export default function Summary({ session }: { session: Session }) {
                 value={session.effort as 1 | undefined}
                 onChange={effort => updateSession(session.id, { effort })}
             />
-            <Heading className="mt-6">Worst knee pain, 0 to 10</Heading>
-            <Choice
-                label="Knee pain"
-                options={KNEE}
-                value={session.knee}
-                onChange={knee => updateSession(session.id, { knee })}
-            />
-            {(session.knee ?? 0) > 3 && <StepBack session={session} />}
+            {prefs.knee && (
+                <>
+                    <Heading className="mt-6">Worst knee pain, 0 to 10</Heading>
+                    <Choice
+                        label="Knee pain"
+                        options={KNEE}
+                        value={session.knee}
+                        onChange={knee => updateSession(session.id, { knee })}
+                    />
+                    {(session.knee ?? 0) > 3 && <StepBack session={session} />}
+                </>
+            )}
         </Card>
     )
 }

@@ -14,10 +14,16 @@ import {
     type State,
 } from './training'
 
-const KEY = 'fitness.v1'
+// Each account has its own copy, so switching never mixes them.
+const CURRENT = 'fitness.user'
+const keyOf = (user: string) => `fitness.v1.${user}`
 
 interface Store extends State {
     auth: 'checking' | 'in' | 'out'
+    /** The account's name; empty when none has signed in here. */
+    user: string
+    /** May add people. */
+    owner: boolean
     sync: 'synced' | 'pending' | 'offline'
     /** Unsaved changes; a null session is a deletion. */
     outbox: { prefs: boolean; sessions: Record<string, Session | null> }
@@ -25,6 +31,8 @@ interface Store extends State {
 
 const EMPTY: Store = {
     auth: 'checking',
+    user: '',
+    owner: false,
     sync: 'synced',
     prefs: DEFAULT_PREFS,
     log: [],
@@ -38,10 +46,33 @@ function load(): Store {
     // The build renders the shell in Node.
     if (typeof document === 'undefined') return EMPTY
     try {
-        const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null')
+        adoptOldCopy()
+        return loadUser(localStorage.getItem(CURRENT) ?? '')
+    } catch {
+        return EMPTY
+    }
+}
+
+/** Before there were accounts, all data here was the owner's. */
+function adoptOldCopy() {
+    const old = localStorage.getItem('fitness.v1')
+    if (!old) return
+    const saved = JSON.parse(old)
+    saved.prefs.knee = true
+    localStorage.setItem(keyOf('evan'), JSON.stringify(saved))
+    localStorage.setItem(CURRENT, 'evan')
+    localStorage.removeItem('fitness.v1')
+}
+
+/** What this device has for an account. */
+function loadUser(user: string): Store {
+    try {
+        const saved = JSON.parse(localStorage.getItem(keyOf(user)) ?? 'null')
         if (!saved) return EMPTY
         return {
             auth: 'in',
+            user,
+            owner: saved.owner ?? false,
             sync: 'pending',
             prefs: withDefaults(saved.prefs),
             log: saved.log,
@@ -54,10 +85,14 @@ function load(): Store {
 
 function set(patch: Partial<Store>) {
     store = { ...store, ...patch }
-    if (store.auth === 'in') {
+    if (store.auth === 'in' && store.user) {
         try {
-            const { prefs, log, outbox } = store
-            localStorage.setItem(KEY, JSON.stringify({ prefs, log, outbox }))
+            const { user, owner, prefs, log, outbox } = store
+            localStorage.setItem(CURRENT, user)
+            localStorage.setItem(
+                keyOf(user),
+                JSON.stringify({ owner, prefs, log, outbox })
+            )
         } catch {
             // Storage full or blocked: the server copy still gets written.
         }
@@ -168,7 +203,10 @@ class SignedOut extends Error {}
 export async function api(method: string, path: string, body?: unknown) {
     const res = await fetch(`/api/${path}`, {
         method,
-        headers: body ? { 'Content-Type': 'application/json' } : {},
+        headers: {
+            ...(body ? { 'Content-Type': 'application/json' } : {}),
+            ...(store.user ? { 'X-User': store.user } : {}),
+        },
         body: body ? JSON.stringify(body) : undefined,
     })
     if (res.status === 401) throw new SignedOut()
@@ -197,12 +235,16 @@ async function push() {
 }
 
 async function pull() {
-    const server: { prefs: Prefs | null; sessions: Session[] } = await api(
-        'GET',
-        'state'
-    )
+    const server: {
+        user: string
+        owner: boolean
+        prefs: Prefs | null
+        sessions: Session[]
+    } = await api('GET', 'state')
     set({
         auth: 'in',
+        user: server.user,
+        owner: server.owner,
         log: withSessions(server.sessions, store.outbox.sessions),
         prefs:
             store.outbox.prefs || !server.prefs
@@ -276,15 +318,17 @@ export function startSync() {
 
 /* ---------- auth ---------- */
 
-/** Resolves to false for a wrong passphrase; throws if unreachable. */
-export async function signIn(password: string) {
+/** Resolves to false for a wrong name or passphrase; throws if unreachable. */
+export async function signIn(name: string, password: string) {
+    let user: string
     try {
-        await api('POST', 'login', { password })
+        ;({ user } = await api('POST', 'login', { name, password }))
     } catch (error) {
         if (error instanceof SignedOut) return false
         throw error
     }
-    set({ auth: 'in' })
+    if (user !== store.user) store = loadUser(user)
+    set({ auth: 'in', user })
     await sync()
     return true
 }
@@ -292,7 +336,8 @@ export async function signIn(password: string) {
 export async function signOut() {
     await api('POST', 'logout')
     clearTimeout(timer)
+    localStorage.removeItem(keyOf(store.user))
+    localStorage.removeItem(CURRENT)
     store = { ...EMPTY, auth: 'out' }
-    localStorage.removeItem(KEY)
     set({})
 }

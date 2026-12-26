@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { Tap } from '~/components/kit'
-import { signIn } from '~/lib/store'
+import { signIn, useStore } from '~/lib/store'
 
 export default function SignIn() {
+    const { user } = useStore()
     const [error, setError] = useState('')
     const [busy, setBusy] = useState(false)
 
@@ -10,8 +11,11 @@ export default function SignIn() {
         setBusy(true)
         setError('')
         try {
-            const ok = await signIn(String(form.get('password')))
-            if (!ok) setError('Wrong passphrase')
+            const ok = await signIn(
+                String(form.get('username')),
+                String(form.get('password'))
+            )
+            if (!ok) setError('Wrong name or passphrase')
         } catch {
             setError("Can't reach the server")
         }
@@ -27,12 +31,17 @@ export default function SignIn() {
                     void submit(new FormData(event.currentTarget))
                 }}
             >
-                {/* gives password managers an account to save under */}
+                <label htmlFor="username">Name</label>
                 <input
+                    id="username"
                     name="username"
                     autoComplete="username"
-                    defaultValue="evan"
-                    hidden
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    defaultValue={user}
+                    required
+                    className="h-12 border border-input bg-background px-3 text-base"
                 />
                 <label htmlFor="password">Passphrase</label>
                 <input

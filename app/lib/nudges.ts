@@ -57,7 +57,7 @@ export function missedBefore({ log, prefs }: State, date: string) {
     const since = [last, prefs.reminders.pausedUntil].sort().at(-1)!
     let missed = 0
     for (let day = addDays(date, -1); day > since; day = addDays(day, -1)) {
-        if (plannedType(day) !== 'off') missed++
+        if (plannedType(prefs, day) !== 'off') missed++
     }
     return missed
 }
@@ -70,7 +70,7 @@ function wake(state: State, date: string): Text {
     const ready =
         draft.type === 'strength' &&
         workoutOf(state, draft).moves.find(m => readyToProgress(state, m))
-    const knee = kneeCheckFor(state.log, date)
+    const knee = state.prefs.knee && kneeCheckFor(state.log, date)
     const extra = knee
         ? 'Tap to log your sleep and how the knee feels.'
         : ready
@@ -112,7 +112,7 @@ function last(state: State, date: string): Text {
         `Last call to finish by ${sayTime(doneBy)}`,
         draftFor(state, date).type === 'strength'
             ? 'Start in the next few minutes, or pick Express: four moves, still counts.'
-            : 'Start in the next few minutes. A shorter row still counts.',
+            : 'Start in the next few minutes. A shorter session still counts.',
     ]
 }
 
@@ -222,7 +222,7 @@ function missed(state: State, date: string): Text {
     const left = sessionsToGoal(log, date, prefs.goal)
     const daysLeft = Array.from({ length: 6 }, (_, i) => addDays(date, i + 1))
         .filter(day => weekStart(day) === weekStart(date))
-        .filter(day => plannedType(day) !== 'off').length
+        .filter(day => plannedType(prefs, day) !== 'off').length
     const stakes =
         streak > 0 && left > 0
             ? left <= daysLeft
@@ -252,22 +252,30 @@ function recap(state: State, date: string): Text {
             'Your week: nothing',
             prefs.flare || prefs.reminders.tone === 'kind'
                 ? 'New week tomorrow. Start with the smallest session you can.'
-                : 'Not one session. Tomorrow is Monday, and Monday is Foundation.',
+                : 'Not one session. A new week starts tomorrow. Be in it.',
         ]
     }
     const sets = sum(week.map(s => totals(s).sets))
-    const minutes = sum(week.map(s => s.minutes ?? 0))
+    const minutesOn = (yoga: boolean) =>
+        sum(
+            week
+                .filter(s => (s.type === 'yoga') === yoga)
+                .map(s => s.minutes ?? 0)
+        )
+    const rowing = minutesOn(false)
+    const yoga = minutesOn(true)
     const top = Object.entries(muscleSets(week, date)).sort(
         (a, b) => b[1] - a[1]
     )[0]
     const parts = [
         sets && `${plural(sets, 'set')}, mostly ${top[0].toLowerCase()}`,
-        minutes && `${minutes} min of rowing`,
+        rowing && `${rowing} min of rowing`,
+        yoga && `${yoga} min of yoga`,
     ].filter(Boolean)
     const streak = weekStreak(log, date, prefs.goal)
     return [
         `Your week: ${plural(weekCount(log, date), 'session')}`,
-        `${parts.join(' and ')}. ${
+        `${parts.join(', ')}. ${
             streak > 0
                 ? `Streak: ${plural(streak, 'week')}.`
                 : `Goal is ${prefs.goal}. Next week.`
@@ -299,7 +307,9 @@ export function dueNudges(state: State, date: string, time: string): Nudge[] {
 
     const plan = morningOf(state, date)
     const draft = draftFor(state, date)
-    if (plan && !draft.finished && !log.some(s => s.date === date)) {
+    // Something extra on a rest day is nobody's duty.
+    const due = plan && draft.planned !== 'off'
+    if (due && !draft.finished && !log.some(s => s.date === date)) {
         const { wakeTo, doneBy } = reminders
         const waiting = !draft.startedAt
         // Skipped when it would arrive right after the start message.

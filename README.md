@@ -1,6 +1,6 @@
 # fitness.evanjones.dev
 
-A single-user workout tracker. React Router SPA + one Cloudflare Worker + D1, sharing the theme and toolchain of [evan-jones-dev](https://github.com/EandrewJones/evan-jones-dev).
+A workout tracker for one household. React Router SPA + one Cloudflare Worker + D1, sharing the theme and toolchain of [evan-jones-dev](https://github.com/EandrewJones/evan-jones-dev).
 
 ## Develop
 
@@ -17,7 +17,7 @@ pnpm typecheck && pnpm lint && pnpm test
 pnpm run deploy    # build, migrate D1, deploy (`pnpm deploy` is a different, built-in command)
 ```
 
-Needs `wrangler login` and two Worker secrets: `PASSWORD`, and `VAPID_KEY`, a private P-256 JWK that signs push notifications (replacing it means turning notifications on again on each device). To change the passphrase, which signs out every device: `pnpm exec wrangler secret put PASSWORD`. Use a long random one; login attempts are not rate limited.
+Needs `wrangler login` and two Worker secrets: `PASSWORD`, and `VAPID_KEY`, a private P-256 JWK that signs push notifications (replacing it means turning notifications on again on each device). The owner (`OWNER` in `worker/auth.ts`) signs in with `PASSWORD` and adds other people under Settings. To change it, which signs everyone out and means setting the others' passphrases again: `pnpm exec wrangler secret put PASSWORD`. Use long random ones; login attempts are not rate limited.
 
 ## Why the reminders say what they say
 

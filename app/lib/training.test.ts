@@ -15,6 +15,7 @@ import {
     stepBackFrom,
     stepsOf,
     workoutOf,
+    yogaOf,
     addDays,
     kneeCheckFor,
     levelOf,
@@ -101,10 +102,12 @@ describe('draft', () => {
 
     it('defaults the logged minutes by type and day', () => {
         const draft = draftFor(state(), TUE)
-        expect(minutesOf(draft)).toBe(30)
-        expect(minutesOf({ ...draft, type: 'easy' })).toBe(40)
-        expect(minutesOf(draftFor(state(), '2026-12-26'))).toBe(45)
-        expect(minutesOf({ ...draft, minutes: 20 })).toBe(20)
+        expect(minutesOf(DEFAULT_PREFS, draft)).toBe(30)
+        expect(minutesOf(DEFAULT_PREFS, { ...draft, type: 'easy' })).toBe(40)
+        expect(minutesOf(DEFAULT_PREFS, draftFor(state(), '2026-12-26'))).toBe(
+            45
+        )
+        expect(minutesOf(DEFAULT_PREFS, { ...draft, minutes: 20 })).toBe(20)
     })
 })
 
@@ -272,6 +275,53 @@ describe('stats', () => {
     })
 })
 
+describe('a personal week', () => {
+    const week = DEFAULT_PREFS.week.map((day, i) =>
+        i === 1 ? { type: 'strength' as const, routine: 'hips' } : day
+    )
+    const name = (prefs: object, date: string) => {
+        const s = state(prefs)
+        return workoutOf(s, draftFor(s, date)).routine.id
+    }
+
+    it('keeps the first strength day fixed and rotates the rest', () => {
+        const days = [0, 7, 14].map(n => addDays(MON, n))
+        expect(days.map(d => name({}, d))).toEqual(days.map(() => 'foundation'))
+        const wednesdays = [0, 7, 14, 21, 28].map(n => addDays(MON, n + 2))
+        expect(new Set(wednesdays.map(d => name({}, d))).size).toBe(5)
+    })
+
+    it('honours a routine chosen for a day, then starts from the next', () => {
+        expect(name({ week }, MON)).toBe('hips')
+        expect(name({ week }, addDays(MON, 7))).toBe('hips')
+        expect(name({ week }, addDays(MON, 2))).toBe('foundation')
+    })
+})
+
+describe('yoga', () => {
+    const yoga = (planned?: 'off'): Session => ({
+        id: `y${planned}`,
+        date: MON,
+        type: 'yoga',
+        minutes: 9,
+        ...(planned ? { planned } : {}),
+    })
+
+    it('counts toward the week only on days planned for it', () => {
+        expect(weekCount([yoga('off')], MON)).toBe(0)
+        expect(weekCount([yoga()], MON)).toBe(1)
+    })
+
+    it('logs the first class of the chosen kind, and spares a sore knee', () => {
+        const draft = { ...draftFor(state(), MON), type: 'yoga' as const }
+        const chosen = { ...draft, routine: 'yoga-unwind' }
+        const session = sessionFrom(state(), chosen, 'a', 0)
+        expect(session).toMatchObject({ routine: 'yoga-unwind', minutes: 12 })
+        const flare = { ...DEFAULT_PREFS, flare: true }
+        expect(yogaOf(flare, draft).id).toBe('yoga-knee')
+    })
+})
+
 describe('side plank', () => {
     it('gets harder without equipment, and leaves the carry to itself', () => {
         const equipment = { kb: false, bands: false, bar: false }
@@ -325,6 +375,13 @@ describe('nudges', () => {
 
     it('leaves rest days alone, apart from the recap and bedtime', () => {
         expect(day(state(), sunday)).toEqual(['17:00 recap', '21:15 bed'])
+    })
+
+    it('does not chase yoga picked on a rest day', () => {
+        const draft = { ...draftFor(state(), sunday), type: 'yoga' as const }
+        expect(
+            day(state({ draft: { ...draft, swapped: true } }), sunday)
+        ).toEqual(['17:00 recap', '21:15 bed'])
     })
 
     it('spares anyone who has already hit the week goal', () => {

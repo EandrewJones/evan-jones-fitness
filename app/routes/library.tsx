@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router'
 import { Choice, Chips, Dim, Tap } from '~/components/kit'
 import MoveList from '~/components/MoveList'
 import Sheet from '~/components/Sheet'
+import VideoList from '~/components/VideoList'
+import { YOGA, type YogaFocus } from '~/lib/yoga'
 import { MOVES, MUSCLES, type Muscle } from '~/lib/moves'
 import { ROUTINES, type Routine } from '~/lib/routines'
 import { updateDraft, useStore, useToday } from '~/lib/store'
@@ -11,10 +13,11 @@ import { blankDraft, blockedBy, workoutOf } from '~/lib/training'
 const VIEWS = [
     ['exercises', 'Exercises'],
     ['routines', 'Routines'],
+    ['yoga', 'Yoga'],
 ] as const
 
 export default function Library() {
-    const [view, setView] = useState<'exercises' | 'routines'>('exercises')
+    const [view, setView] = useState<(typeof VIEWS)[number][0]>('exercises')
     return (
         <>
             <h1 className="mb-4 text-2xl font-semibold">Library</h1>
@@ -24,7 +27,9 @@ export default function Library() {
                 value={view}
                 onChange={setView}
             />
-            {view === 'exercises' ? <Exercises /> : <Routines />}
+            {view === 'exercises' && <Exercises />}
+            {view === 'routines' && <Routines />}
+            {view === 'yoga' && <Yoga />}
         </>
     )
 }
@@ -120,6 +125,62 @@ function RoutineSheet({ routine }: { routine: Routine }) {
                                 type: 'strength',
                                 swapped: true,
                                 routine: routine.id,
+                            }))
+                            void navigate('/', { viewTransition: true })
+                        }}
+                    >
+                        Do this today
+                    </Tap>
+                </>
+            )}
+        </Sheet>
+    )
+}
+
+function Yoga() {
+    return (
+        <ul className="my-4 space-y-2">
+            {YOGA.map(focus => (
+                <li key={focus.id}>
+                    <YogaSheet focus={focus} />
+                </li>
+            ))}
+        </ul>
+    )
+}
+
+function YogaSheet({ focus }: { focus: YogaFocus }) {
+    const navigate = useNavigate()
+    return (
+        <Sheet
+            title={focus.name}
+            trigger={open => (
+                <Tap
+                    aria-haspopup="dialog"
+                    className="h-auto w-full flex-col items-start gap-0 bg-card py-3 text-left whitespace-normal"
+                    onClick={open}
+                >
+                    <b>{focus.name}</b>
+                    <span className="font-normal text-muted-foreground">
+                        {focus.note}{' '}
+                        {focus.videos.map(v => v.minutes).join(', ')} min.
+                    </span>
+                </Tap>
+            )}
+        >
+            {() => (
+                <>
+                    <Dim className="mt-0">{focus.note}</Dim>
+                    <VideoList videos={focus.videos} />
+                    <Tap
+                        on
+                        className="mt-4 h-12 w-full"
+                        onClick={() => {
+                            updateDraft(d => ({
+                                ...blankDraft(d.date, d.planned),
+                                type: 'yoga',
+                                swapped: d.planned !== 'yoga',
+                                routine: focus.id,
                             }))
                             void navigate('/', { viewTransition: true })
                         }}

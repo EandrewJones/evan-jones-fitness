@@ -1,30 +1,31 @@
 import FormSheet from '~/components/FormSheet'
 import { Card, Dim, Heading, NumberField, Stepper } from '~/components/kit'
-import { updateDraft } from '~/lib/store'
+import VideoList from '~/components/VideoList'
+import { updateDraft, useStore } from '~/lib/store'
 import { isSaturday, minutesOf, type Draft } from '~/lib/training'
 
 const VIDEOS = {
     chill: {
         title: '30 Minute Rowing Machine Workout - Chill Distance Row',
-        length: '39 min',
+        minutes: 39,
         url: 'https://app.darkhorserowing.com/on-demand-workouts/30-minute-rowing-machine-workout---chill-distance-row',
         note: 'Relaxing recovery row. This opens the Dark Horse page; the same video is on their YouTube channel.',
     },
     lofi: {
         title: 'Lofi Hip Hop Workout - Beats to Row Along to',
-        length: '60 min',
+        minutes: 60,
         url: 'https://www.youtube.com/watch?v=UpuuQjeyr6Y',
         note: 'Gentle distance row. Stop at 40 minutes if you are short on time.',
     },
     lap: {
         title: '20 Minute Sprint Intervals - Lap Yourself!',
-        length: '29 min',
+        minutes: 29,
         url: 'https://www.youtube.com/watch?v=ibhwSNsREhI',
         note: 'Twelve sprints of 45 s on, 1 min off. Do 6 to 8 of the 12 at first.',
     },
     power: {
         title: '30 Minute ADVANCED Rowing Workout w/ Power Intervals',
-        length: '32 min',
+        minutes: 32,
         url: 'https://www.youtube.com/watch?v=RQScgtOsY_c',
         note: 'Closest hard-interval video found. It is not a 4×4, so treat its hard blocks as your hard efforts.',
     },
@@ -68,23 +69,7 @@ export function RowPlan({ type, date }: { type: RowType; date: string }) {
         <>
             <Heading>{plan.title}</Heading>
             <p>{plan.text}</p>
-            {plan.videos.map(video => (
-                <a
-                    key={video.url}
-                    href={video.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="my-3 block border border-input bg-background p-3 text-sm transition-[border-color] hover:border-neon"
-                >
-                    <b className="text-neon">▶ {video.title}</b>
-                    <span className="text-muted-foreground">
-                        {' '}
-                        · {video.length}
-                        <br />
-                        {video.note}
-                    </span>
-                </a>
-            ))}
+            <VideoList videos={plan.videos} />
         </>
     )
 }
@@ -96,15 +81,18 @@ export default function RowSession({
     type: RowType
     draft: Draft
 }) {
+    const { prefs } = useStore()
     return (
         <>
             <Card>
                 <RowPlan type={type} date={draft.date} />
-                <Dim className="mb-3">
-                    Knee: three-quarter slide, lower damper, whatever the coach
-                    cues. Shorten the slide further if the deep bend irritates
-                    it.
-                </Dim>
+                {prefs.knee && (
+                    <Dim className="mb-3">
+                        Knee: three-quarter slide, lower damper, whatever the
+                        coach cues. Shorten the slide further if the deep bend
+                        irritates it.
+                    </Dim>
+                )}
                 <FormSheet
                     form="row"
                     title="Rowing stroke"
@@ -114,7 +102,7 @@ export default function RowSession({
             <Card title="Log it">
                 <Stepper
                     label="Min"
-                    value={minutesOf(draft)}
+                    value={minutesOf(prefs, draft)}
                     step={5}
                     min={5}
                     onChange={minutes => updateDraft(() => ({ minutes }))}

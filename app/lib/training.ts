@@ -9,6 +9,7 @@ import {
     type Move,
     type Slot,
 } from './moves'
+import { EASY_ON_KNEES, YOGA, type YogaFocus } from './yoga'
 import { FOUNDATION, ROUTINES, VARIETY, type Routine } from './routines'
 
 export const TYPES = {
@@ -16,6 +17,7 @@ export const TYPES = {
     intervals: '4×4 intervals',
     sprints: 'Sprints',
     easy: 'Easy row',
+    yoga: 'Yoga',
     off: 'Rest',
 } as const
 export type SessionType = keyof typeof TYPES
@@ -38,8 +40,9 @@ export interface Session {
     items?: Item[]
     minutes?: number
     meters?: number
-    /** Strength: the routine's id, and how long it took. */
+    /** The strength routine's or kind of yoga's id. */
     routine?: string
+    /** Strength: how long it took. */
     seconds?: number
     /** 1 (easy) to 5 (all out). */
     effort?: number
@@ -99,13 +102,23 @@ export interface Reminders {
     tz: string
 }
 
+export interface Day {
+    type: SessionType
+    /** Strength: always this routine, instead of taking turns. */
+    routine?: string
+}
+
 /** Settings and the unfinished session; saved as one document. */
 export interface Prefs {
+    /** The plan by weekday, Sunday first, like Date.getDay(). */
+    week: Day[]
+    /** Asks after a knee and shows how to train around it. */
+    knee: boolean
     sets: number
     flare: boolean
     sprintsOn: boolean
     equipment: Record<Equipment, boolean>
-    /** Follow themed routines on Wednesdays and Fridays. */
+    /** Themed routines after the week's first strength day. */
     variety: boolean
     /** Seconds between sets. */
     rest: number
@@ -127,6 +140,16 @@ export interface State {
 }
 
 export const DEFAULT_PREFS: Prefs = {
+    week: [
+        { type: 'off' },
+        { type: 'strength' },
+        { type: 'intervals' },
+        { type: 'strength' },
+        { type: 'easy' },
+        { type: 'strength' },
+        { type: 'easy' },
+    ],
+    knee: false,
     sets: 2,
     flare: false,
     sprintsOn: false,
@@ -163,17 +186,6 @@ export const withDefaults = (saved?: Partial<Prefs> | null): Prefs => ({
     reminders: { ...DEFAULT_PREFS.reminders, ...saved?.reminders },
 })
 
-// Sunday first, like Date.getDay().
-const WEEK: SessionType[] = [
-    'off',
-    'strength',
-    'intervals',
-    'strength',
-    'easy',
-    'strength',
-    'easy',
-]
-
 export function isoDate(d: Date) {
     const pad = (n: number) => String(n).padStart(2, '0')
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
@@ -205,17 +217,21 @@ export function niceDate(date: string) {
 
 export const isSaturday = (date: string) => parseDate(date).getDay() === 6
 
-/** Sessions logged since Monday. */
+/** Yoga done as an extra is a bonus, not one of the week's sessions. */
+export const countsForWeek = (s: Session) => s.type !== 'yoga' || !s.planned
+
+/** Sessions since Monday that count. */
 export function weekCount(log: Session[], date: string) {
     const from = weekStart(date)
-    return log.filter(s => s.date >= from).length
+    return log.filter(s => s.date >= from && countsForWeek(s)).length
 }
 
 /** The plan for a day of the week, before any adjustment. */
-export const plannedType = (date: string) => WEEK[parseDate(date).getDay()]
+export const plannedType = (prefs: Prefs, date: string) =>
+    prefs.week[parseDate(date).getDay()].type
 
 export function scheduledType({ prefs, log }: State, date: string) {
-    const type = plannedType(date)
+    const type = plannedType(prefs, date)
     if (type !== 'intervals') return type
     if (prefs.flare) return 'easy'
     if (prefs.sprintsOn) {
@@ -280,10 +296,18 @@ export const movesFor = (prefs: Prefs, slot: Slot) =>
 /** The routine the calendar gives a day. */
 export function routineOf(prefs: Prefs, date: string): Routine {
     const day = parseDate(date).getDay()
-    if (!prefs.variety || (day !== 3 && day !== 5)) return FOUNDATION
+    const pinned = ROUTINES.find(r => r.id === prefs.week[day].routine)
+    if (pinned) return pinned
+    // The first of the week is Foundation, so progress is easy to see.
+    const [, ...varied] = [1, 2, 3, 4, 5, 6, 0].filter(
+        d => prefs.week[d].type === 'strength' && !prefs.week[d].routine
+    )
+    if (!prefs.variety || !varied.includes(day)) return FOUNDATION
     // Counts variety days, so the routines come round in turn.
     const weeks = Math.round(parseDate(weekStart(date)).getTime() / 604_800_000)
-    return VARIETY[(weeks * 2 + (day === 5 ? 1 : 0)) % VARIETY.length]
+    return VARIETY[
+        (weeks * varied.length + varied.indexOf(day)) % VARIETY.length
+    ]
 }
 
 function hash(text: string) {
@@ -308,6 +332,16 @@ export function workoutOf({ prefs }: State, draft: Draft) {
         return swap ?? picks[at] ?? allowed[0] ?? []
     })
     return { routine, moves }
+}
+
+/** The day's kind of yoga: the chosen one, else they take turns. */
+export function yogaOf(prefs: Prefs, draft: Draft): YogaFocus {
+    const chosen = YOGA.find(y => y.id === draft.routine)
+    if (chosen) return chosen
+    if (prefs.flare) return EASY_ON_KNEES
+    // Only the first two suit any time of day.
+    const day = Math.round(parseDate(draft.date).getTime() / 86_400_000)
+    return YOGA[day % 2]
 }
 
 const hasNeeds = (prefs: Prefs, move: Move, level: number) =>
@@ -435,9 +469,11 @@ export function readyToProgress({ prefs, log }: State, move: Move) {
     )
 }
 
-export function minutesOf({ type, date, minutes }: Draft) {
+export function minutesOf(prefs: Prefs, draft: Draft) {
+    const { type, date, minutes } = draft
     if (minutes !== null) return minutes
     if (type === 'intervals' || type === 'sprints') return 30
+    if (type === 'yoga') return yogaOf(prefs, draft).videos[0].minutes
     return isSaturday(date) ? 45 : 40
 }
 
@@ -469,7 +505,8 @@ export function sessionFrom(
         )
         return session.items.length ? session : null
     }
-    session.minutes = minutesOf(draft)
+    session.minutes = minutesOf(prefs, draft)
+    if (draft.type === 'yoga') session.routine = yogaOf(prefs, draft).id
     if (Number(draft.meters) > 0) session.meters = Number(draft.meters)
     return session
 }

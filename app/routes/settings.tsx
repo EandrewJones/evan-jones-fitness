@@ -2,6 +2,8 @@ import { useRef, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { Card, Chips, Choice, Dim, Switch, Tap } from '~/components/kit'
 import Notifications from '~/components/Notifications'
+import People from '~/components/People'
+import WeekPlan from '~/components/WeekPlan'
 import { EQUIPMENT, type Equipment } from '~/lib/moves'
 import {
     importBackup,
@@ -10,23 +12,15 @@ import {
     useStore,
     useToday,
 } from '~/lib/store'
+import { disablePush } from '~/lib/push'
 import { parseBackup } from '~/lib/training'
 
-const WEEK = [
-    ['Mon', 'Strength'],
-    ['Tue', 'Row: 4×4 intervals'],
-    ['Wed', 'Strength'],
-    ['Thu', 'Row: easy 30–45 min'],
-    ['Fri', 'Strength'],
-    ['Sat', 'Row: easy 40–60 min, or hike'],
-    ['Sun', 'Off'],
-]
-
 export default function Settings() {
-    const { prefs } = useStore()
+    const { prefs, owner, user } = useStore()
     return (
         <>
             <h1 className="text-2xl font-semibold">Settings</h1>
+            <Dim>Signed in as {user}</Dim>
             <Card title="My equipment">
                 <Chips>
                     {(Object.keys(EQUIPMENT) as Equipment[]).map(key => (
@@ -52,6 +46,7 @@ export default function Settings() {
                     automatically, and each movement keeps its own progress.
                 </Dim>
             </Card>
+            <WeekPlan />
             <Notifications />
             <Card title="Training">
                 <Setting label="Sets per exercise">
@@ -83,7 +78,7 @@ export default function Settings() {
                 </Setting>
                 <Switch
                     label="Variety days"
-                    note="Themed routines on Wednesday and Friday. Monday stays the same, so you can see progress."
+                    note="Themed routines after the first strength day of the week. The first stays the same, so you can see progress."
                     checked={prefs.variety}
                     onChange={variety => updatePrefs({ variety })}
                 />
@@ -94,28 +89,11 @@ export default function Settings() {
                     onChange={voice => updatePrefs({ voice })}
                 />
                 <Switch
-                    label="Alternate sprints on Tuesdays"
+                    label="Alternate sprints and intervals"
                     note="From week 5: every other interval day becomes sprints."
                     checked={prefs.sprintsOn}
                     onChange={sprintsOn => updatePrefs({ sprintsOn })}
                 />
-                <Switch
-                    label="Knee flare-up"
-                    note="Leaves out everything that loads the knee and makes interval days easy."
-                    checked={prefs.flare}
-                    onChange={flare => updatePrefs({ flare })}
-                />
-            </Card>
-            <Card title="Week">
-                <dl className="grid grid-cols-[4rem_1fr] gap-y-2 text-sm">
-                    {WEEK.map(([day, plan]) => (
-                        <div key={day} className="contents">
-                            <dt className="text-date">{day}</dt>
-                            <dd>{plan}</dd>
-                        </div>
-                    ))}
-                </dl>
-                <Dim>Short week: drop Saturday first, then Friday.</Dim>
             </Card>
             <Card title="Progression">
                 <List>
@@ -132,29 +110,48 @@ export default function Settings() {
                 </List>
             </Card>
             <Card title="Knee">
-                <List>
-                    <li>
-                        During exercise: up to about 3 out of 10 is acceptable.
-                        Sharper than that: less depth, less load, or skip.
-                    </li>
-                    <li>
-                        After: back to baseline within 24 hours, or step back
-                        one level next time.
-                    </li>
-                    <li>
-                        Flare-up: turn on flare mode. Return at the previous
-                        level once stairs are pain-free.
-                    </li>
-                    <li>
-                        After 3–4 calm weeks: lower the box a few centimetres at
-                        a time; reintroduce shallow reverse lunges.
-                    </li>
-                    <li>
-                        Swelling, locking, catching or giving way: stop and get
-                        it examined.
-                    </li>
-                </List>
+                <Switch
+                    label="Train around a sore knee"
+                    note="Asks how it feels after each session and eases off when it complains."
+                    checked={prefs.knee}
+                    onChange={knee => updatePrefs({ knee, flare: false })}
+                />
+                {prefs.knee && (
+                    <>
+                        <Switch
+                            label="Knee flare-up"
+                            note="Leaves out everything that loads the knee and makes interval days easy."
+                            checked={prefs.flare}
+                            onChange={flare => updatePrefs({ flare })}
+                        />
+                        <List>
+                            <li>
+                                During exercise: up to about 3 out of 10 is
+                                acceptable. Sharper than that: less depth, less
+                                load, or skip.
+                            </li>
+                            <li>
+                                After: back to baseline within 24 hours, or step
+                                back one level next time.
+                            </li>
+                            <li>
+                                Flare-up: turn on flare mode. Return at the
+                                previous level once stairs are pain-free.
+                            </li>
+                            <li>
+                                After 3–4 calm weeks: lower the box a few
+                                centimetres at a time; reintroduce shallow
+                                reverse lunges.
+                            </li>
+                            <li>
+                                Swelling, locking, catching or giving way: stop
+                                and get it examined.
+                            </li>
+                        </List>
+                    </>
+                )}
             </Card>
+            {owner && <People />}
             <Backup />
             <SignOut />
         </>
@@ -186,6 +183,8 @@ function SignOut() {
             return
         }
         try {
+            // Or this phone would go on getting this person's reminders.
+            await disablePush().catch(() => {})
             await signOut()
         } catch {
             toast("Can't reach the server")

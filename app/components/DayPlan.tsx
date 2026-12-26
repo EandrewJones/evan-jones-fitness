@@ -1,5 +1,6 @@
 import { Dim, Heading } from '~/components/kit'
 import MoveList from '~/components/MoveList'
+import VideoList from '~/components/VideoList'
 import { RowPlan } from '~/components/RowSession'
 import SessionDetails from '~/components/SessionDetails'
 import { morningOf, sayTime } from '~/lib/mornings'
@@ -11,6 +12,7 @@ import {
     stepsOf,
     TYPES,
     workoutOf,
+    yogaOf,
 } from '~/lib/training'
 
 /** Any date: what was logged, or else what is planned. */
@@ -32,10 +34,25 @@ export default function DayPlan({ date }: { date: string }) {
         return <Dim>Nothing logged. {TYPES[type]} was planned.</Dim>
     }
     if (type === 'off') {
-        return <Dim>Rest day. This is when you get stronger.</Dim>
+        return (
+            <Dim>
+                Rest day. This is when you get stronger. Yoga is a good extra.
+            </Dim>
+        )
     }
     const morning = morningOf(state, date)
     const when = morning && <Dim>Best start {sayTime(morning.start)}</Dim>
+    if (type === 'yoga') {
+        const focus = yogaOf(state.prefs, draft)
+        return (
+            <>
+                <h3 className="text-xl font-semibold">{focus.name}</h3>
+                <Dim>{focus.note}</Dim>
+                {when}
+                <VideoList videos={focus.videos} />
+            </>
+        )
+    }
     if (type !== 'strength') {
         return (
             <>

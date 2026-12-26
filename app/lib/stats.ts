@@ -2,6 +2,7 @@
 import { findMove, MUSCLES, type Muscle } from './moves'
 import {
     addDays,
+    countsForWeek,
     weekCount,
     weekStart,
     type Item,
@@ -13,7 +14,7 @@ export const sum = (values: number[]) => values.reduce((a, b) => a + b, 0)
 /** Weeks in a row that met the goal. This week adds one once it does. */
 export function weekStreak(log: Session[], today: string, goal: number) {
     const counts = new Map<string, number>()
-    for (const s of log) {
+    for (const s of log.filter(countsForWeek)) {
         const week = weekStart(s.date)
         counts.set(week, (counts.get(week) ?? 0) + 1)
     }
@@ -81,7 +82,7 @@ export function rowingByWeek(log: Session[], today: string, n: number) {
         const week = addDays(weekStart(today), -7 * (n - 1 - i))
         const end = addDays(week, 7)
         const minutes = log
-            .filter(s => s.date >= week && s.date < end)
+            .filter(s => s.date >= week && s.date < end && s.type !== 'yoga')
             .map(s => s.minutes ?? 0)
         return { week, minutes: sum(minutes) }
     })

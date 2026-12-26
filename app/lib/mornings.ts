@@ -53,9 +53,9 @@ export function morningOf(state: State, date: string) {
     const length =
         draft.type === 'strength'
             ? estimateMinutes(state.prefs, stepsOf(state, draft))
-            : minutesOf(draft)
+            : minutesOf(state.prefs, draft)
     const latest = toMinutes(doneBy) - length - COOL_DOWN
-    const afterWaking = draft.type === 'easy' ? 30 : 45
+    const afterWaking = draft.type === 'easy' || draft.type === 'yoga' ? 30 : 45
     const best = Math.min(toMinutes(wakeTo) + afterWaking, latest)
     return { length, start: toTime(best), latest: toTime(latest) }
 }

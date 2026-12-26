@@ -7,6 +7,7 @@ import { useState } from 'react'
 import DayPlan from '~/components/DayPlan'
 import { Tap } from '~/components/kit'
 import Sheet from '~/components/Sheet'
+import { useStore } from '~/lib/store'
 import {
     addDays,
     niceDate,
@@ -101,7 +102,8 @@ function Day({
     today: string
     onClick: () => void
 }) {
-    const planned = plannedType(date)
+    const { prefs } = useStore()
+    const planned = plannedType(prefs, date)
     return (
         <button
             type="button"

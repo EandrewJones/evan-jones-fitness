@@ -1,13 +1,17 @@
 import {
+    checkPassword,
+    cleanName,
+    currentUser,
     expiredCookie,
-    isSignedIn,
-    passwordMatches,
+    OWNER,
+    saveUser,
     sessionCookie,
 } from './auth'
 import { publicKey } from './push'
 import {
     localTime,
     notify,
+    readSaved,
     readState,
     removeSubscription,
     sendDueReminders,
@@ -46,31 +50,25 @@ async function readObject(request: Request) {
     }
 }
 
-async function getState(db: D1Database) {
-    const [sessions, prefs] = await db.batch<{ data: string }>([
-        db.prepare('SELECT data FROM sessions ORDER BY date, rowid'),
-        db.prepare('SELECT data FROM prefs WHERE id = 1'),
-    ])
-    return reply({
-        sessions: sessions.results.map(row => JSON.parse(row.data)),
-        prefs: prefs.results[0] ? JSON.parse(prefs.results[0].data) : null,
-    })
-}
-
-async function putPrefs(request: Request, db: D1Database) {
+async function putPrefs(request: Request, db: D1Database, user: string) {
     const prefs = await readObject(request)
     if (!prefs) return reply({ error: 'Bad request' }, 400)
     await db
         .prepare(
-            'INSERT INTO prefs (id, data) VALUES (1, ?) ON CONFLICT (id) DO UPDATE SET data = excluded.data'
+            'INSERT INTO prefs (user, data) VALUES (?, ?) ON CONFLICT (user) DO UPDATE SET data = excluded.data'
         )
-        .bind(JSON.stringify(prefs))
+        .bind(user, JSON.stringify(prefs))
         .run()
     return reply({ ok: true })
 }
 
 // Clients name their sessions, so a retried save can't log one twice.
-async function putSession(request: Request, db: D1Database, id: string) {
+async function putSession(
+    request: Request,
+    db: D1Database,
+    user: string,
+    id: string
+) {
     const session = await readObject(request)
     if (
         !session ||
@@ -83,34 +81,64 @@ async function putSession(request: Request, db: D1Database, id: string) {
     }
     await db
         .prepare(
-            'INSERT INTO sessions (id, date, type, data) VALUES (?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET date = excluded.date, type = excluded.type, data = excluded.data'
+            'INSERT INTO sessions (user, id, date, type, data) VALUES (?, ?, ?, ?, ?) ON CONFLICT (user, id) DO UPDATE SET date = excluded.date, type = excluded.type, data = excluded.data'
         )
-        .bind(id, session.date, session.type, JSON.stringify(session))
+        .bind(user, id, session.date, session.type, JSON.stringify(session))
         .run()
     return reply({ ok: true })
 }
 
-async function deleteSession(db: D1Database, id: string) {
-    await db.prepare('DELETE FROM sessions WHERE id = ?').bind(id).run()
+async function deleteSession(db: D1Database, user: string, id: string) {
+    await db
+        .prepare('DELETE FROM sessions WHERE user = ? AND id = ?')
+        .bind(user, id)
+        .run()
     return reply({ ok: true })
+}
+
+async function userRoutes(
+    route: string,
+    request: Request,
+    db: D1Database,
+    password: string
+) {
+    if (route === 'GET /api/users') {
+        const { results } = await db
+            .prepare('SELECT name FROM users ORDER BY name')
+            .all<{ name: string }>()
+        return reply({ names: results.map(r => r.name) })
+    }
+    const name = cleanName(route.match(/^PUT \/api\/users\/(.+)$/)?.[1])
+    const passphrase = (await readObject(request))?.password
+    if (
+        !name ||
+        name === OWNER ||
+        typeof passphrase !== 'string' ||
+        passphrase.length < 8
+    ) {
+        return reply({ error: 'Bad request' }, 400)
+    }
+    await saveUser(db, password, name, passphrase)
+    return reply({ name })
 }
 
 async function pushRoutes(
     route: string,
     request: Request,
     env: Env,
-    ctx: ExecutionContext
+    ctx: ExecutionContext,
+    user: string
 ) {
     if (!env.VAPID_KEY) return reply({ error: 'VAPID_KEY is not set' }, 500)
     if (route === 'GET /api/push') {
         return reply({ key: publicKey(env.VAPID_KEY) })
     }
     if (route === 'POST /api/push/test') {
-        const state = await readState(env.DB)
+        const state = await readState(env.DB, user)
         const { date } = localTime(new Date(), state.prefs.reminders.tz)
         const key = env.VAPID_KEY
         const [first, ...rest] = sampleNudges(state, date)
-        const sent = await notify(env.DB, first, key, SITE)
+        const sent = await notify(env.DB, user, first, key, SITE)
         // Spaced out to be told apart, and done within the 30 seconds that
         // work may go on after the reply.
         if (sent) {
@@ -118,7 +146,7 @@ async function pushRoutes(
                 (async () => {
                     for (const nudge of rest) {
                         await scheduler.wait(5000)
-                        await notify(env.DB, nudge, key, SITE)
+                        await notify(env.DB, user, nudge, key, SITE)
                     }
                 })()
             )
@@ -140,9 +168,9 @@ async function pushRoutes(
         typeof auth === 'string'
     ) {
         await env.DB.prepare(
-            'INSERT OR REPLACE INTO push_subscriptions (endpoint, p256dh, auth) VALUES (?, ?, ?)'
+            'INSERT OR REPLACE INTO push_subscriptions (user, endpoint, p256dh, auth) VALUES (?, ?, ?, ?)'
         )
-            .bind(endpoint, p256dh, auth)
+            .bind(user, endpoint, p256dh, auth)
             .run()
         return reply({ ok: true })
     }
@@ -167,34 +195,46 @@ export default {
         const route = `${request.method} ${new URL(request.url).pathname}`
         if (route === 'POST /api/login') {
             const body = await readObject(request)
+            // Copies of the app from before there were names send none.
+            const user = cleanName(body?.name ?? OWNER)
+            const { DB, PASSWORD } = env
             const ok =
+                user &&
                 typeof body?.password === 'string' &&
-                (await passwordMatches(body.password, env.PASSWORD))
+                (await checkPassword(DB, PASSWORD, user, body.password))
             return ok
-                ? reply({ ok }, 200, {
-                      'Set-Cookie': await sessionCookie(env.PASSWORD),
+                ? reply({ user }, 200, {
+                      'Set-Cookie': await sessionCookie(DB, PASSWORD, user),
                   })
-                : reply({ error: 'Wrong passphrase' }, 401)
+                : reply({ error: 'Wrong name or passphrase' }, 401)
         }
         if (route === 'POST /api/logout') {
             return reply({ ok: true }, 200, { 'Set-Cookie': expiredCookie })
         }
 
-        if (!(await isSignedIn(request, env.PASSWORD))) {
+        const user = await currentUser(request, env.DB, env.PASSWORD)
+        if (!user) {
             return reply({ error: 'Signed out' }, 401)
         }
-        if (route === 'GET /api/state') return getState(env.DB)
-        if (route === 'PUT /api/prefs') return putPrefs(request, env.DB)
+        if (route === 'GET /api/state') {
+            const saved = await readSaved(env.DB, user)
+            return reply({ user, owner: user === OWNER, ...saved })
+        }
+        if (route === 'PUT /api/prefs') return putPrefs(request, env.DB, user)
         if (/^\S+ \/api\/push(\/test)?$/.test(route)) {
-            return pushRoutes(route, request, env, ctx)
+            return pushRoutes(route, request, env, ctx, user)
+        }
+        if (/^\S+ \/api\/users(\/[^/]+)?$/.test(route)) {
+            if (user !== OWNER) return reply({ error: 'Owner only' }, 403)
+            return userRoutes(route, request, env.DB, env.PASSWORD)
         }
         const session = route.match(
             /^(PUT|DELETE) \/api\/sessions\/([\w-]{1,64})$/
         )
         if (session?.[1] === 'PUT') {
-            return putSession(request, env.DB, session[2])
+            return putSession(request, env.DB, user, session[2])
         }
-        if (session) return deleteSession(env.DB, session[2])
+        if (session) return deleteSession(env.DB, user, session[2])
         return reply({ error: 'Not found' }, 404)
     },
 } satisfies ExportedHandler<Env>
