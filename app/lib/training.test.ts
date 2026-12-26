@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { limbs, poseAt, type Form } from './figure'
 import { FORMS } from './forms'
-import { MOVES } from './moves'
+import { findMove, MOVES } from './moves'
 import { bedtime, toTime } from './mornings'
 import { dueNudges, missedBefore } from './nudges'
 import { ROUTINES } from './routines'
 import { recordsIn, weekStreak } from './stats'
 import {
+    blockedBy,
     DEFAULT_PREFS,
     draftFor,
     movesFor,
@@ -268,6 +269,18 @@ describe('stats', () => {
         ]
         const log = [a, b, c]
         expect(log.map(s => recordsIn(log, s).length)).toEqual([0, 1, 0])
+    })
+})
+
+describe('side plank', () => {
+    it('gets harder without equipment, and leaves the carry to itself', () => {
+        const equipment = { kb: false, bands: false, bar: false }
+        const prefs = { ...DEFAULT_PREFS, equipment }
+        const core = findMove('core')!
+        expect(nextLevel(prefs, core, 1, 0)).toBe(1)
+        expect(nextLevel(prefs, core, 1, 1)).toBe(2)
+        expect(blockedBy(prefs, findMove('carry')!)).toMatch(/kettlebell/)
+        expect(blockedBy(prefs, findMove('climber')!)).toBeNull()
     })
 })
 

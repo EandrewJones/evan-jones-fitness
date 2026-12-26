@@ -331,12 +331,41 @@ export const MOVES: Move[] = [
     {
         id: 'core',
         slot: 'core',
-        label: 'Core',
-        muscles: ['Core'],
+        label: 'Side plank',
+        muscles: ['Core', 'Shoulders', 'Glutes'],
         levels: [
             hold('Side plank (per side)', 'sideplank', 20, 40),
-            hold('Suitcase carry (per side)', 'carry', 30, 60, ['kb']),
+            hold('Side plank, arm raised (per side)', 'sideplankarm', 20, 40),
+            hold(
+                'Star side plank, arm and leg raised (per side)',
+                'sideplankstar',
+                10,
+                30
+            ),
         ],
+    },
+    {
+        id: 'climber',
+        slot: 'core',
+        label: 'Mountain climber',
+        muscles: ['Core', 'Shoulders'],
+        // The knee isn't loaded, but it bends deep and often.
+        loadsKnee: true,
+        levels: [
+            reps(
+                'Slow mountain climber, hands on bench (per side)',
+                'climberinc'
+            ),
+            reps('Slow mountain climber (per side)', 'climber'),
+            hold('Fast mountain climber', 'climber', 20, 40),
+        ],
+    },
+    {
+        id: 'carry',
+        slot: 'core',
+        label: 'Suitcase carry',
+        muscles: ['Core', 'Arms'],
+        levels: [hold('Suitcase carry (per side)', 'carry', 30, 60, ['kb'])],
     },
     {
         id: 'plank',

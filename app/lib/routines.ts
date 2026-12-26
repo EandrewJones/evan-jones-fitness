@@ -38,7 +38,7 @@ export const VARIETY: Routine[] = [
         picks: {
             push: ['press', 'pike'],
             pull: ['pullapart', 'proney', 'pulldown'],
-            core: ['deadbug'],
+            core: ['climber', 'deadbug'],
         },
     },
     {
@@ -60,6 +60,7 @@ export const VARIETY: Routine[] = [
             push: ['bandpress', 'closepush'],
             pull: ['pulldown', 'proney'],
             leg: ['calf', 'sideraise'],
+            core: ['climber', 'carry'],
         },
     },
     {
