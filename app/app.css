@@ -1,0 +1,247 @@
+/* Theme copied from evan-jones-dev/app/app.css; keep the tokens in step. */
+/* Scan only the code and content for class names, not docs at the repo root
+   (CLAUDE.md, README.md mention utilities in prose). */
+@import 'tailwindcss' source(none);
+@source '../app';
+@import 'tw-animate-css';
+/* shadcn's custom variants (data-horizontal, data-open, data-active, ...) that
+   the radix-lyra components use; `shadcn init` would add this import. */
+@import 'shadcn/tailwind.css';
+@import '@fontsource-variable/geist-mono';
+@import '@fontsource/monoton';
+
+/* Dark-only palette: shadcn preset b50e7m0ps (radix-lyra, mauve base,
+   fuchsia theme, pink charts), plus neon accents and readability fixes from
+   the restyle design. There is no light theme. */
+:root {
+    color-scheme: dark;
+    --background: oklch(0.145 0.008 326);
+    /* softened from near-white (0.985): easier on the eyes on near-black, 14.7:1 */
+    --foreground: oklch(0.9 0.006 326);
+    --card: oklch(0.212 0.019 322.12);
+    --card-foreground: oklch(0.9 0.006 326);
+    --popover: oklch(0.212 0.019 322.12);
+    --popover-foreground: oklch(0.9 0.006 326);
+    --primary: oklch(0.452 0.211 324.591);
+    --primary-foreground: oklch(0.977 0.017 320.058);
+    --secondary: oklch(0.274 0.006 286.033);
+    --secondary-foreground: oklch(0.9 0.006 326);
+    --muted: oklch(0.263 0.024 320.12);
+    --muted-foreground: oklch(0.711 0.019 323.02);
+    --accent: oklch(0.263 0.024 320.12);
+    --accent-foreground: oklch(0.9 0.006 326);
+    --destructive: oklch(0.704 0.191 22.216);
+    --destructive-foreground: oklch(0.985 0 0);
+    --border: oklch(1 0 0 / 10%);
+    /* control edges must reach 3:1 against the background; hairlines stay 10% */
+    --input: oklch(1 0 0 / 35%);
+    --ring: oklch(0.542 0.034 322.5);
+    --radius: 0;
+
+    --chart-1: oklch(0.823 0.12 346.018);
+    --chart-2: oklch(0.718 0.202 349.761);
+    --chart-3: oklch(0.656 0.241 354.308);
+    --chart-4: oklch(0.592 0.249 0.584);
+    --chart-5: oklch(0.525 0.223 3.958);
+
+    --sidebar: oklch(0.212 0.019 322.12);
+    --sidebar-foreground: oklch(0.9 0.006 326);
+    --sidebar-primary: oklch(0.667 0.295 322.15);
+    --sidebar-primary-foreground: oklch(0.977 0.017 320.058);
+    --sidebar-accent: oklch(0.263 0.024 320.12);
+    --sidebar-accent-foreground: oklch(0.9 0.006 326);
+    --sidebar-border: oklch(1 0 0 / 10%);
+    --sidebar-ring: oklch(0.542 0.034 322.5);
+
+    /* neon: glows, active and focus states, the logo */
+    --neon: oklch(0.74 0.238 322.16);
+    --neon-core: oklch(0.96 0.05 330);
+    --neon-2: oklch(0.789 0.154 211.53);
+    /* small fuchsia text (dates) at 7.1:1 */
+    --date: oklch(0.75 0.25 322);
+}
+
+@theme inline {
+    --font-mono:
+        'Geist Mono Variable', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+    --font-heading: var(--font-mono);
+
+    --container-8xl: 1440px;
+
+    --color-background: var(--background);
+    --color-foreground: var(--foreground);
+    --color-card: var(--card);
+    --color-card-foreground: var(--card-foreground);
+    --color-popover: var(--popover);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-primary: var(--primary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-secondary: var(--secondary);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-muted: var(--muted);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-accent: var(--accent);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-destructive: var(--destructive);
+    --color-destructive-foreground: var(--destructive-foreground);
+    --color-border: var(--border);
+    --color-input: var(--input);
+    --color-ring: var(--ring);
+    --color-chart-1: var(--chart-1);
+    --color-chart-2: var(--chart-2);
+    --color-chart-3: var(--chart-3);
+    --color-chart-4: var(--chart-4);
+    --color-chart-5: var(--chart-5);
+    --color-sidebar: var(--sidebar);
+    --color-sidebar-foreground: var(--sidebar-foreground);
+    --color-sidebar-primary: var(--sidebar-primary);
+    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+    --color-sidebar-accent: var(--sidebar-accent);
+    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+    --color-sidebar-border: var(--sidebar-border);
+    --color-sidebar-ring: var(--sidebar-ring);
+    --color-neon: var(--neon);
+    --color-neon-core: var(--neon-core);
+    --color-neon-2: var(--neon-2);
+    --color-date: var(--date);
+
+    --radius-sm: calc(var(--radius) - 4px);
+    --radius-md: calc(var(--radius) - 2px);
+    --radius-lg: var(--radius);
+}
+
+@layer base {
+    * {
+        @apply border-border;
+    }
+    html {
+        font-family: var(--font-mono);
+    }
+    body {
+        @apply bg-background text-foreground;
+    }
+    ::selection {
+        background: color-mix(in oklch, var(--neon) 35%, transparent);
+    }
+    ::placeholder {
+        color: var(--muted-foreground);
+    }
+}
+
+/* Neon focus ring for every focusable element. Unlayered on purpose: it must
+   beat utilities such as `outline-none` that shadcn components carry. */
+:focus-visible {
+    outline: 1px solid var(--neon);
+    outline-offset: 2px;
+    box-shadow:
+        0 0 0 3px color-mix(in oklch, var(--neon) 30%, transparent),
+        0 0 14px color-mix(in oklch, var(--neon) 45%, transparent);
+}
+
+/* Neon sign logo: "evanjones" in fuchsia, ".dev" in cyan. Glow values match
+   the restyle spike (docs/superpowers/specs/2026-11-29-neon-restyle-spike.html). */
+.logo {
+    font-family: 'Monoton', var(--font-mono);
+    font-size: 24px;
+    line-height: 1;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+    text-decoration: none;
+}
+@media (min-width: 64rem) {
+    .logo {
+        font-size: 28px;
+    }
+}
+.logo-name {
+    color: var(--neon-core);
+    text-shadow:
+        0 0 1px #fff,
+        0 0 4px var(--neon),
+        0 0 10px var(--neon),
+        0 0 22px color-mix(in oklch, var(--neon) 70%, transparent),
+        0 0 42px color-mix(in oklch, var(--neon) 45%, transparent);
+    animation: power-on 1.4s steps(1, end) both;
+}
+.logo-tld {
+    color: color-mix(in oklch, var(--neon-2) 35%, white);
+    text-shadow:
+        0 0 1px #fff,
+        0 0 4px var(--neon-2),
+        0 0 10px var(--neon-2),
+        0 0 22px color-mix(in oklch, var(--neon-2) 70%, transparent),
+        0 0 42px color-mix(in oklch, var(--neon-2) 45%, transparent);
+    animation: power-on 1.4s steps(1, end) 0.25s both;
+}
+/* a sign flickering on: at load, and again when the window or tab regains focus (Logo.tsx) */
+@keyframes power-on {
+    0% {
+        opacity: 0.12;
+    }
+    10% {
+        opacity: 0.9;
+    }
+    14% {
+        opacity: 0.2;
+    }
+    22% {
+        opacity: 1;
+    }
+    26% {
+        opacity: 0.35;
+    }
+    40%,
+    100% {
+        opacity: 1;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .logo-name,
+    .logo-tld {
+        animation: none;
+    }
+}
+
+/* Still, unlike the site's: this page stays open through a workout. */
+.atmo-fog {
+    position: fixed;
+    inset: -10%;
+    z-index: 0;
+    pointer-events: none;
+    opacity: 0.55;
+    background:
+        radial-gradient(
+            28% 22% at 14% 18%,
+            color-mix(in oklch, var(--neon) 30%, transparent),
+            transparent 70%
+        ),
+        radial-gradient(
+            22% 30% at 86% 12%,
+            color-mix(in oklch, var(--neon-2) 26%, transparent),
+            transparent 70%
+        ),
+        radial-gradient(
+            30% 24% at 78% 78%,
+            color-mix(in oklch, var(--sidebar-primary) 22%, transparent),
+            transparent 70%
+        ),
+        radial-gradient(
+            20% 18% at 24% 88%,
+            color-mix(in oklch, var(--neon-2) 18%, transparent),
+            transparent 70%
+        ),
+        radial-gradient(
+            14% 12% at 52% 46%,
+            color-mix(in oklch, var(--chart-2) 10%, transparent),
+            transparent 70%
+        );
+    filter: blur(30px);
+}
+/* faint condensation: lighter haze toward the top, like breath on glass */
+.atmo-fog::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to bottom, oklch(1 0 0 / 3%), transparent 40%);
+}

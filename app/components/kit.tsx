@@ -1,0 +1,133 @@
+// Small pieces shared by the pages, sized for thumbs.
+import type { ComponentProps, ReactNode } from 'react'
+import { Button } from '~/components/ui/button'
+import { cn } from '~/lib/utils'
+
+/** The site's button at phone size. `on` lights it as a selected option. */
+export function Tap({
+    on,
+    className,
+    ...props
+}: ComponentProps<typeof Button> & { on?: boolean }) {
+    return (
+        <Button
+            type="button"
+            variant="outline"
+            aria-pressed={on}
+            className={cn(
+                'h-11 px-3.5 text-sm',
+                on &&
+                    'border-neon bg-primary text-primary-foreground hover:bg-primary/80',
+                className
+            )}
+            {...props}
+        />
+    )
+}
+
+/** The page's main action. */
+export function BigButton(props: ComponentProps<typeof Button>) {
+    return (
+        <Tap
+            variant="default"
+            className="h-14 w-full text-base font-semibold shadow-[0_0_18px_color-mix(in_oklch,var(--neon)_35%,transparent)]"
+            {...props}
+        />
+    )
+}
+
+export function Card({
+    title,
+    children,
+}: {
+    title?: string
+    children: ReactNode
+}) {
+    return (
+        <section className="my-4 border bg-card p-4">
+            {title && (
+                <h2 className="mb-3 text-xs font-semibold tracking-widest text-muted-foreground uppercase">
+                    {title}
+                </h2>
+            )}
+            {children}
+        </section>
+    )
+}
+
+export function Dim({ className, ...props }: ComponentProps<'p'>) {
+    return (
+        <p
+            className={cn('my-2 text-sm text-muted-foreground', className)}
+            {...props}
+        />
+    )
+}
+
+export function Chips({ children }: { children: ReactNode }) {
+    return <div className="flex flex-wrap items-center gap-2">{children}</div>
+}
+
+/** − value + */
+export function Stepper({
+    label,
+    value,
+    step = 1,
+    min = 0,
+    onChange,
+    children,
+}: {
+    label: string
+    value: number
+    step?: number
+    min?: number
+    onChange: (value: number) => void
+    children?: ReactNode
+}) {
+    const button = 'size-12 px-0 text-xl'
+    return (
+        <div className="mt-2 flex items-center gap-2">
+            <span className="w-12 text-sm text-muted-foreground">{label}</span>
+            <Tap
+                className={button}
+                aria-label={`${label}: less`}
+                onClick={() => onChange(Math.max(min, value - step))}
+            >
+                −
+            </Tap>
+            <span className="min-w-14 text-center text-2xl font-semibold tabular-nums">
+                {value}
+            </span>
+            <Tap
+                className={button}
+                aria-label={`${label}: more`}
+                onClick={() => onChange(value + step)}
+            >
+                +
+            </Tap>
+            <span className="flex-1" />
+            {children}
+        </div>
+    )
+}
+
+export function NumberField({
+    label,
+    className,
+    ...props
+}: ComponentProps<'input'> & { label: string }) {
+    return (
+        <label className="mt-3 flex items-center gap-3 text-sm text-muted-foreground">
+            {label}
+            <input
+                type="number"
+                min={0}
+                className={cn(
+                    'h-11 w-28 border border-input bg-background px-3 text-base text-foreground',
+                    className
+                )}
+                {...props}
+            />
+        </label>
+    )
+}

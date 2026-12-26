@@ -1,0 +1,260 @@
+// App state, kept in localStorage and synced to the Worker. Changes apply
+// locally at once and wait in an outbox until the server has them, so a
+// workout can be logged with no signal.
+import { useSyncExternalStore } from 'react'
+import {
+    DEFAULT_PREFS,
+    draftFor,
+    isoDate,
+    type Draft,
+    type Prefs,
+    type Session,
+    type State,
+} from './training'
+
+const KEY = 'fitness.v1'
+
+interface Store extends State {
+    auth: 'checking' | 'in' | 'out'
+    sync: 'synced' | 'pending' | 'offline'
+    /** Unsaved changes; a null session is a deletion. */
+    outbox: { prefs: boolean; sessions: Record<string, Session | null> }
+}
+
+const EMPTY: Store = {
+    auth: 'checking',
+    sync: 'synced',
+    prefs: DEFAULT_PREFS,
+    log: [],
+    outbox: { prefs: false, sessions: {} },
+}
+
+const listeners = new Set<() => void>()
+let store = load()
+
+function load(): Store {
+    // The build renders the shell in Node.
+    if (typeof document === 'undefined') return EMPTY
+    try {
+        const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null')
+        if (!saved) return EMPTY
+        return {
+            auth: 'in',
+            sync: 'pending',
+            prefs: { ...DEFAULT_PREFS, ...saved.prefs },
+            log: saved.log,
+            outbox: saved.outbox,
+        }
+    } catch {
+        return EMPTY
+    }
+}
+
+function set(patch: Partial<Store>) {
+    store = { ...store, ...patch }
+    if (store.auth === 'in') {
+        try {
+            const { prefs, log, outbox } = store
+            localStorage.setItem(KEY, JSON.stringify({ prefs, log, outbox }))
+        } catch {
+            // Storage full or blocked: the server copy still gets written.
+        }
+    }
+    listeners.forEach(l => l())
+}
+
+function subscribe(listener: () => void) {
+    listeners.add(listener)
+    return () => listeners.delete(listener)
+}
+
+export function useStore() {
+    return useSyncExternalStore(
+        subscribe,
+        () => store,
+        () => EMPTY
+    )
+}
+
+/** Today's date, rechecked whenever the app comes back into view. */
+export function useToday() {
+    return useSyncExternalStore(
+        listener => {
+            document.addEventListener('visibilitychange', listener)
+            return () =>
+                document.removeEventListener('visibilitychange', listener)
+        },
+        () => isoDate(new Date()),
+        () => ''
+    )
+}
+
+export const getStore = () => store
+
+/* ---------- changes ---------- */
+
+export function updatePrefs(patch: Partial<Prefs>) {
+    set({
+        prefs: { ...store.prefs, ...patch },
+        outbox: { ...store.outbox, prefs: true },
+        sync: 'pending',
+    })
+    scheduleSync()
+}
+
+export function updateDraft(patch: (draft: Draft) => Partial<Draft>) {
+    const draft = draftFor(store, isoDate(new Date()))
+    updatePrefs({ draft: { ...draft, ...patch(draft) } })
+}
+
+function withSessions(log: Session[], changes: Store['outbox']['sessions']) {
+    const kept = log.filter(s => !(s.id in changes))
+    const added = Object.values(changes).filter(s => s !== null)
+    // Stable, so a day's sessions keep the order they were logged in.
+    return [...kept, ...added].sort((a, b) => a.date.localeCompare(b.date))
+}
+
+function changeSessions(changes: Store['outbox']['sessions']) {
+    set({
+        log: withSessions(store.log, changes),
+        outbox: {
+            ...store.outbox,
+            sessions: { ...store.outbox.sessions, ...changes },
+        },
+        sync: 'pending',
+    })
+    scheduleSync()
+}
+
+export const addSession = (s: Session) => changeSessions({ [s.id]: s })
+export const deleteSession = (id: string) => changeSessions({ [id]: null })
+
+export function importBackup({ prefs, log }: State) {
+    changeSessions(Object.fromEntries(log.map(s => [s.id, s])))
+    updatePrefs(prefs)
+}
+
+/* ---------- sync ---------- */
+
+class SignedOut extends Error {}
+
+async function api(method: string, path: string, body?: unknown) {
+    const res = await fetch(`/api/${path}`, {
+        method,
+        headers: body ? { 'Content-Type': 'application/json' } : {},
+        body: body ? JSON.stringify(body) : undefined,
+    })
+    if (res.status === 401) throw new SignedOut()
+    if (!res.ok) throw new Error(`${method} ${path}: ${res.status}`)
+    return res.json()
+}
+
+async function push() {
+    for (const [id, session] of Object.entries(store.outbox.sessions)) {
+        if (session) await api('PUT', `sessions/${id}`, session)
+        else await api('DELETE', `sessions/${id}`)
+        // Unless it changed again while this was in flight.
+        if (store.outbox.sessions[id] === session) {
+            const sessions = { ...store.outbox.sessions }
+            delete sessions[id]
+            set({ outbox: { ...store.outbox, sessions } })
+        }
+    }
+    if (store.outbox.prefs) {
+        const { prefs } = store
+        await api('PUT', 'prefs', prefs)
+        if (store.prefs === prefs) {
+            set({ outbox: { ...store.outbox, prefs: false } })
+        }
+    }
+}
+
+async function pull() {
+    const server: { prefs: Prefs | null; sessions: Session[] } = await api(
+        'GET',
+        'state'
+    )
+    set({
+        auth: 'in',
+        log: withSessions(server.sessions, store.outbox.sessions),
+        prefs:
+            store.outbox.prefs || !server.prefs
+                ? store.prefs
+                : { ...DEFAULT_PREFS, ...server.prefs },
+    })
+}
+
+const isDirty = () =>
+    store.outbox.prefs || Object.keys(store.outbox.sessions).length > 0
+
+let timer: ReturnType<typeof setTimeout> | undefined
+let running: Promise<void> | null = null
+
+function scheduleSync(delay = 800) {
+    clearTimeout(timer)
+    timer = setTimeout(() => void sync(false), delay)
+}
+
+/** Sends local changes, then (with `refresh`) loads other devices' changes. */
+export async function sync(refresh = true): Promise<void> {
+    if (running) {
+        await running
+        return sync(refresh)
+    }
+    running = (async () => {
+        try {
+            await push()
+            if (refresh) await pull()
+            set({ sync: isDirty() ? 'pending' : 'synced' })
+            if (isDirty()) scheduleSync()
+        } catch (error) {
+            if (error instanceof SignedOut) {
+                set({ auth: 'out' })
+            } else {
+                set({ sync: 'offline' })
+                if (isDirty()) scheduleSync(15_000)
+            }
+        }
+    })()
+    await running
+    running = null
+}
+
+/** Syncs now, and whenever the app comes back into view or online. */
+export function startSync() {
+    const onVisible = () => {
+        // Leaving: send now, before the phone suspends the page.
+        void sync(!document.hidden)
+    }
+    const onOnline = () => void sync()
+    document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('online', onOnline)
+    void sync()
+    return () => {
+        document.removeEventListener('visibilitychange', onVisible)
+        window.removeEventListener('online', onOnline)
+    }
+}
+
+/* ---------- auth ---------- */
+
+/** Resolves to false for a wrong passphrase; throws if unreachable. */
+export async function signIn(password: string) {
+    try {
+        await api('POST', 'login', { password })
+    } catch (error) {
+        if (error instanceof SignedOut) return false
+        throw error
+    }
+    set({ auth: 'in' })
+    await sync()
+    return true
+}
+
+export async function signOut() {
+    await api('POST', 'logout')
+    clearTimeout(timer)
+    store = { ...EMPTY, auth: 'out' }
+    localStorage.removeItem(KEY)
+    set({})
+}

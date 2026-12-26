@@ -1,0 +1,23 @@
+{
+    "$schema": "./node_modules/wrangler/config-schema.json",
+    "name": "evan-jones-fitness",
+    "main": "worker/index.ts",
+    "compatibility_date": "2026-12-01",
+    "workers_dev": false,
+    "preview_urls": false,
+    // Creates the DNS record and certificate on first deploy.
+    "routes": [{ "pattern": "fitness.evanjones.dev", "custom_domain": true }],
+    "assets": {
+        "directory": "build/client",
+        "not_found_handling": "single-page-application",
+        "run_worker_first": ["/api/*"]
+    },
+    "d1_databases": [
+        {
+            "binding": "DB",
+            "database_name": "fitness",
+            "database_id": "d8ca01e5-cf5f-452e-b1c3-c8bad545d46e",
+            "migrations_dir": "migrations"
+        }
+    ]
+}
