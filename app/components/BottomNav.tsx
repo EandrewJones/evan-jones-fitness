@@ -1,9 +1,15 @@
-import { RiLineChartLine, RiRunLine, RiSettings3Line } from '@remixicon/react'
+import {
+    RiBookOpenLine,
+    RiLineChartLine,
+    RiRunLine,
+    RiSettings3Line,
+} from '@remixicon/react'
 import { NavLink } from 'react-router'
 import { cn } from '~/lib/utils'
 
 const TABS = [
     { to: '/', title: 'Today', icon: RiRunLine },
+    { to: '/library', title: 'Library', icon: RiBookOpenLine },
     { to: '/progress', title: 'Progress', icon: RiLineChartLine },
     { to: '/settings', title: 'Settings', icon: RiSettings3Line },
 ]
@@ -20,7 +26,7 @@ export default function BottomNav() {
             aria-label="Site"
             className="fixed inset-x-0 bottom-0 z-30 border-t bg-background pb-[env(safe-area-inset-bottom)]"
         >
-            <div className="mx-auto grid max-w-xl grid-cols-3">
+            <div className="mx-auto grid max-w-xl grid-cols-4">
                 {TABS.map(tab => (
                     <NavLink
                         key={tab.to}

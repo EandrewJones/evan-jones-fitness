@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
-import { Card, Dim, Switch, Tap } from '~/components/kit'
+import { Card, Choice, Dim, Heading, Switch, Tap } from '~/components/kit'
 import {
     disablePush,
     enablePush,
@@ -8,8 +8,9 @@ import {
     testPush,
     type PushStatus,
 } from '~/lib/push'
-import { updatePrefs, useStore } from '~/lib/store'
-import type { Reminders } from '~/lib/training'
+import { bedtime, sayTime } from '~/lib/mornings'
+import { updatePrefs, useStore, useToday } from '~/lib/store'
+import { addDays, niceDate, type Reminders } from '~/lib/training'
 
 const HELP: Partial<Record<PushStatus, string>> = {
     install:
@@ -19,9 +20,31 @@ const HELP: Partial<Record<PushStatus, string>> = {
     unsupported: 'This browser does not support push notifications.',
 }
 
+const KINDS = [
+    ['wake', 'Morning plan', 'What is on, and when to start'],
+    ['start', 'Time to train', 'Once you have had time to wake up'],
+    ['last', 'Last call', 'The latest start that still finishes on time'],
+    ['missed', 'Guilt', 'If you skipped. It gets worse each time.'],
+    ['bed', 'Wind down', '45 minutes before lights out'],
+    ['recap', 'Sunday recap', undefined],
+] as const
+const TONES = [
+    ['kind', 'Kind'],
+    ['firm', 'Firm'],
+    ['ruthless', 'Ruthless'],
+] as const
+const SLEEP = [7, 7.5, 8].map(n => [n, `${n}`] as const)
+const PAUSES = [
+    [1, 'Today'],
+    [3, '3 days'],
+    [7, 'A week'],
+] as const
+
 export default function Notifications() {
     const { prefs } = useStore()
     const { reminders } = prefs
+    const today = useToday()
+    const paused = today < reminders.pausedUntil
     const [status, setStatus] = useState<PushStatus | null>(null)
 
     useEffect(() => {
@@ -54,55 +77,99 @@ export default function Notifications() {
 
     const help = status && HELP[status]
     return (
-        <Card title="Notifications">
-            {help ? (
-                <Dim className="my-0">{help}</Dim>
-            ) : (
-                <Switch
-                    label="Notify this phone"
-                    checked={status === 'on'}
-                    onChange={on => void toggle(on)}
+        <>
+            <Card title="Mornings">
+                <Time
+                    label="Up between"
+                    value={reminders.wakeFrom}
+                    onChange={wakeFrom => set({ wakeFrom })}
                 />
-            )}
-            {status === 'on' && (
-                <>
+                <Time
+                    label="and"
+                    value={reminders.wakeTo}
+                    onChange={wakeTo => set({ wakeTo })}
+                />
+                <Time
+                    label="Done training by"
+                    value={reminders.doneBy}
+                    onChange={doneBy => set({ doneBy })}
+                />
+                <p className="my-2 text-sm text-muted-foreground">
+                    Sleep at least, hours
+                </p>
+                <Choice
+                    label="Hours of sleep"
+                    options={SLEEP}
+                    value={reminders.sleepHours}
+                    onChange={sleepHours => set({ sleepHours })}
+                />
+                <Dim>
+                    Lights out by {sayTime(bedtime(reminders).lightsOut)}, so
+                    even the earliest wake-up gets enough.
+                </Dim>
+            </Card>
+            <Card title="Notifications">
+                {help ? (
+                    <Dim className="my-0">{help}</Dim>
+                ) : (
                     <Switch
-                        label="Today's plan"
-                        note="What is on, each training morning"
-                        checked={reminders.plan}
-                        onChange={plan => set({ plan })}
+                        label="Notify this phone"
+                        checked={status === 'on'}
+                        onChange={on => void toggle(on)}
                     />
-                    {reminders.plan && (
-                        <Time
-                            label="Plan at"
-                            value={reminders.planAt}
-                            onChange={planAt => set({ planAt })}
-                        />
-                    )}
-                    <Switch
-                        label="Nudge me"
-                        note="Only if you haven't trained yet"
-                        checked={reminders.nudge}
-                        onChange={nudge => set({ nudge })}
-                    />
-                    <Switch
-                        label="Sunday recap"
-                        checked={reminders.recap}
-                        onChange={recap => set({ recap })}
-                    />
-                    {(reminders.nudge || reminders.recap) && (
-                        <Time
-                            label="Nudge and recap at"
-                            value={reminders.nudgeAt}
-                            onChange={nudgeAt => set({ nudgeAt })}
-                        />
-                    )}
-                    <Tap className="mt-3 w-full" onClick={() => void test()}>
-                        Send a test
-                    </Tap>
-                </>
-            )}
-        </Card>
+                )}
+                {status === 'on' && (
+                    <>
+                        <Heading className="mt-4 mb-1">Send me</Heading>
+                        {KINDS.map(([key, label, note]) => (
+                            <Switch
+                                key={key}
+                                label={label}
+                                note={note}
+                                checked={reminders[key]}
+                                onChange={on => set({ [key]: on })}
+                            />
+                        ))}
+                        {reminders.missed && (
+                            <>
+                                <Heading className="mt-4">Guilt level</Heading>
+                                <Choice
+                                    label="Guilt level"
+                                    options={TONES}
+                                    value={reminders.tone}
+                                    onChange={tone => set({ tone })}
+                                />
+                            </>
+                        )}
+                        <Heading className="mt-6">Sick or travelling?</Heading>
+                        {paused ? (
+                            <Tap
+                                className="w-full"
+                                onClick={() => set({ pausedUntil: '' })}
+                            >
+                                Paused until {niceDate(reminders.pausedUntil)}.
+                                Resume
+                            </Tap>
+                        ) : (
+                            <Choice
+                                label="Pause reminders"
+                                options={PAUSES}
+                                value={undefined as 1 | undefined}
+                                onChange={days =>
+                                    set({ pausedUntil: addDays(today, days) })
+                                }
+                            />
+                        )}
+                        <Tap
+                            className="mt-3 w-full"
+                            onClick={() => void test()}
+                        >
+                            Send a test
+                        </Tap>
+                    </>
+                )}
+            </Card>
+        </>
     )
 }
 

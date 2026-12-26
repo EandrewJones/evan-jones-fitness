@@ -51,13 +51,23 @@ self.addEventListener('fetch', event => {
 
 self.addEventListener('push', event => {
     const { title, body, url, kind } = event.data.json()
+    // A dot on the app icon while a workout is owed.
+    const owed = ['start', 'last', 'missed'].includes(kind)
+    const badge = owed
+        ? self.navigator.setAppBadge?.(1)
+        : self.navigator.clearAppBadge?.()
     event.waitUntil(
-        self.registration.showNotification(title, {
-            body,
-            tag: kind,
-            icon: '/apple-touch-icon.png',
-            data: { url },
-        })
+        Promise.all([
+            self.registration.showNotification(title, {
+                body,
+                // Each replaces the day's earlier ones instead of piling up.
+                tag: kind === 'recap' ? 'recap' : 'today',
+                renotify: true,
+                icon: '/apple-touch-icon.png',
+                data: { url },
+            }),
+            badge?.catch(() => {}),
+        ])
     )
 })
 

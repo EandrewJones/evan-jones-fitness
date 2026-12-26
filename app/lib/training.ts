@@ -1,5 +1,6 @@
 // The training rules: pure functions of State and a YYYY-MM-DD date.
 import {
+    EQUIPMENT,
     findMove,
     isWeighted,
     MOVES,
@@ -76,13 +77,25 @@ export interface Draft {
     meters: string
 }
 
-/** Push notifications; times are HH:MM in `tz`. */
+/** The daily rhythm and its push notifications; times are HH:MM in `tz`. */
 export interface Reminders {
-    plan: boolean
-    planAt: string
-    nudge: boolean
-    nudgeAt: string
+    /** Getting up happens somewhere between these. */
+    wakeFrom: string
+    wakeTo: string
+    /** Training is over by then. */
+    doneBy: string
+    /** The least sleep to plan for. */
+    sleepHours: number
+    wake: boolean
+    start: boolean
+    last: boolean
+    missed: boolean
+    bed: boolean
     recap: boolean
+    /** How hard a missed workout is taken. */
+    tone: 'kind' | 'firm' | 'ruthless'
+    /** Nothing is sent before this date; empty when not paused. */
+    pausedUntil: string
     tz: string
 }
 
@@ -100,6 +113,8 @@ export interface Prefs {
     goal: number
     voice: boolean
     reminders: Reminders
+    /** Hours slept, by the date of waking. */
+    sleep: Record<string, number>
     levels: Record<string, number>
     weights: Record<string, number>
     draft: Draft | null
@@ -120,12 +135,20 @@ export const DEFAULT_PREFS: Prefs = {
     rest: 60,
     goal: 4,
     voice: false,
+    sleep: {},
     reminders: {
-        plan: true,
-        planAt: '07:30',
-        nudge: true,
-        nudgeAt: '18:00',
+        wakeFrom: '05:00',
+        wakeTo: '06:00',
+        doneBy: '08:30',
+        sleepHours: 7,
+        wake: true,
+        start: true,
+        last: true,
+        missed: true,
+        bed: true,
         recap: true,
+        tone: 'firm',
+        pausedUntil: '',
         tz: 'America/Los_Angeles',
     },
     levels: {},
@@ -237,17 +260,22 @@ export function draftFor(state: State, date: string): Draft {
     return { ...saved, planned }
 }
 
-/** Whether a move is safe and possible right now. */
-function isAllowed(prefs: Prefs, move: Move) {
-    if (prefs.flare && move.loadsKnee) return false
+/** Why a move is left out right now, or null if it isn't. */
+export function blockedBy(prefs: Prefs, move: Move) {
+    if (prefs.flare && move.loadsKnee) return 'flare-up mode is on'
     const { after } = move
-    if (after && (prefs.levels[after.move] ?? 0) < after.level) return false
-    return move.levels.some((_, i) => hasNeeds(prefs, move, i))
+    if (after && (prefs.levels[after.move] ?? 0) < after.level) {
+        const label = findMove(after.move)?.label.toLowerCase()
+        return `unlocks at ${label} level ${after.level + 1}`
+    }
+    if (move.levels.some((_, i) => hasNeeds(prefs, move, i))) return null
+    const needs = move.levels[0].needs.map(e => EQUIPMENT[e].toLowerCase())
+    return `needs ${needs.join(' and ')}`
 }
 
 /** Every move that could fill a slot, the main one first. */
 export const movesFor = (prefs: Prefs, slot: Slot) =>
-    MOVES.filter(m => m.slot === slot && isAllowed(prefs, m))
+    MOVES.filter(m => m.slot === slot && !blockedBy(prefs, m))
 
 /** The routine the calendar gives a day. */
 export function routineOf(prefs: Prefs, date: string): Routine {

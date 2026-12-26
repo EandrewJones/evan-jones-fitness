@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { limbs, poseAt, type Form } from './figure'
 import { FORMS } from './forms'
 import { MOVES } from './moves'
-import { dueNudges } from './nudges'
+import { bedtime, toTime } from './mornings'
+import { dueNudges, missedBefore } from './nudges'
 import { ROUTINES } from './routines'
 import { recordsIn, weekStreak } from './stats'
 import {
@@ -24,6 +25,7 @@ import {
     scheduledType,
     sessionFrom,
     weekCount,
+    type Reminders,
     type Session,
     type State,
 } from './training'
@@ -270,29 +272,88 @@ describe('stats', () => {
 })
 
 describe('nudges', () => {
-    const kinds = (s: State, date: string, time: string) =>
-        dueNudges(s, date, time).map(n => n.kind)
-
-    it('sends the plan in the morning and a nudge if nothing was done', () => {
-        expect(kinds(state(), MON, '07:15')).toEqual([])
-        expect(kinds(state(), MON, '07:30')).toEqual(['plan'])
-        expect(kinds(state(), MON, '08:30')).toEqual([])
-        expect(kinds(state(), MON, '18:00')).toEqual(['nudge'])
-        expect(kinds(state({}, [strength([8])]), MON, '18:00')).toEqual([])
+    const at = (s: State, date: string, time: string) =>
+        dueNudges(s, date, time)
+    const day = (s: State, date: string) => {
+        const sent: string[] = []
+        for (let m = 0; m < 1440; m += 5) {
+            for (const { kind } of at(s, date, toTime(m))) {
+                if (!sent.some(x => x.endsWith(kind))) {
+                    sent.push(`${toTime(m)} ${kind}`)
+                }
+            }
+        }
+        return sent
+    }
+    const reminders = (patch: Partial<Reminders>) => ({
+        reminders: { ...DEFAULT_PREFS.reminders, ...patch },
     })
+    const sunday = '2026-12-27'
 
-    it('leaves rest days alone, apart from the recap', () => {
-        const sunday = '2026-12-27'
-        expect(kinds(state(), sunday, '07:30')).toEqual([])
-        expect(kinds(state(), sunday, '18:00')).toEqual([])
-        expect(kinds(state({}, [strength([8])]), sunday, '18:00')).toEqual([
-            'recap',
+    it('follows the morning on a training day', () => {
+        expect(day(state(), MON)).toEqual([
+            '06:00 wake',
+            '06:45 start',
+            '07:50 last',
+            '08:45 missed',
+            '21:15 bed',
         ])
     })
 
-    it('says when one session would finish the week', () => {
-        const log = [0, 1, 2].map(n => strength([8], addDays(MON, n)))
-        const [nudge] = dueNudges(state({}, log), addDays(MON, 3), '18:00')
-        expect(nudge.title).toBe('One session to go')
+    it('goes quiet once the workout is logged, started or paused', () => {
+        const logged = state({}, [strength([8])])
+        expect(day(logged, MON)).toEqual(['21:15 bed'])
+        const draft = { ...draftFor(state(), MON), startedAt: 1 }
+        expect(day(state({ draft }), MON)).not.toContain('06:45 start')
+        const paused = state(reminders({ pausedUntil: TUE }))
+        expect(day(paused, MON)).toEqual([])
+        expect(day(paused, TUE)).not.toEqual([])
+    })
+
+    it('leaves rest days alone, apart from the recap and bedtime', () => {
+        expect(day(state(), sunday)).toEqual(['17:00 recap', '21:15 bed'])
+    })
+
+    it('spares anyone who has already hit the week goal', () => {
+        const log = [0, 1, 2, 3].map(n => strength([8], addDays(MON, n)))
+        expect(day(state({}, log), addDays(MON, 4))).not.toContain(
+            '08:45 missed'
+        )
+    })
+
+    it('counts misses since the last session or pause, skipping rest days', () => {
+        const log = [strength([8], '2026-12-18')] // Friday
+        const s = state({}, log)
+        expect(missedBefore(s, '2026-12-19')).toBe(0)
+        expect(missedBefore(s, MON)).toBe(1) // Saturday, not Sunday
+        expect(missedBefore(s, addDays(MON, 2))).toBe(3)
+        const paused = state(reminders({ pausedUntil: MON }), log)
+        expect(missedBefore(paused, addDays(MON, 2))).toBe(1)
+        expect(missedBefore(state(), MON)).toBe(0)
+    })
+
+    it('always sends finished sentences, whatever the tone and history', () => {
+        for (const tone of ['kind', 'firm', 'ruthless'] as const)
+            for (let gap = 1; gap < 30; gap++) {
+                const log = [strength([12, 12], addDays(sunday, -gap))]
+                const s = state(reminders({ tone }), log)
+                for (let m = 0; m < 1440; m += 15)
+                    for (const n of at(s, sunday, toTime(m)).concat(
+                        at(s, addDays(sunday, 1), toTime(m))
+                    )) {
+                        expect(n.title.length).toBeLessThan(45)
+                        expect(`${n.title} ${n.body}`).not.toMatch(
+                            /undefined|NaN|\{|null/
+                        )
+                        expect(n.body).toMatch(/[.!?]$/)
+                    }
+            }
+    })
+
+    it('leaves the promised sleep before the earliest wake-up', () => {
+        expect(bedtime(DEFAULT_PREFS.reminders)).toEqual({
+            lightsOut: '22:00',
+            windDown: '21:15',
+        })
     })
 })

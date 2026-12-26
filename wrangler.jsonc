@@ -8,7 +8,7 @@
     // Creates the DNS record and certificate on first deploy.
     "routes": [{ "pattern": "fitness.evanjones.dev", "custom_domain": true }],
     // Checks for reminders to send (worker/reminders.ts).
-    "triggers": { "crons": ["*/15 * * * *"] },
+    "triggers": { "crons": ["*/5 * * * *"] },
     "assets": {
         "directory": "build/client",
         "not_found_handling": "single-page-application",

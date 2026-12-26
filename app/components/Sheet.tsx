@@ -41,10 +41,13 @@ export default function Sheet({
         by: 0,
     })
     function onTouchStart(e: TouchEvent<HTMLDialogElement>) {
+        // A sheet can open from another; only the top one moves.
+        e.stopPropagation()
         const atTop = e.currentTarget.scrollTop <= 0
         drag.current = { from: atTop ? e.touches[0].clientY : null, by: 0 }
     }
     function onTouchMove(e: TouchEvent<HTMLDialogElement>) {
+        e.stopPropagation()
         const { from } = drag.current
         if (from === null) return
         const by = Math.max(0, e.touches[0].clientY - from)
@@ -53,6 +56,7 @@ export default function Sheet({
         e.currentTarget.style.transform = by ? `translateY(${by}px)` : ''
     }
     function onTouchEnd(e: TouchEvent<HTMLDialogElement>) {
+        e.stopPropagation()
         e.currentTarget.style.transition = ''
         e.currentTarget.style.transform = ''
         if (drag.current.by > SWIPE_TO_CLOSE) close()
@@ -68,7 +72,8 @@ export default function Sheet({
                 ref={dialog}
                 className="sheet"
                 aria-labelledby={titleId}
-                onClose={() => setOpen(false)}
+                // React also reports sheets inside this one closing.
+                onClose={e => e.target === e.currentTarget && setOpen(false)}
                 // The content fills the dialog, so this is the backdrop.
                 onClick={e => e.target === e.currentTarget && close()}
                 onTouchStart={onTouchStart}

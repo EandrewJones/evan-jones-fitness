@@ -1,5 +1,5 @@
 import FormSheet from '~/components/FormSheet'
-import { Card, Dim, NumberField, Stepper } from '~/components/kit'
+import { Card, Dim, Heading, NumberField, Stepper } from '~/components/kit'
 import { updateDraft } from '~/lib/store'
 import { isSaturday, minutesOf, type Draft } from '~/lib/training'
 
@@ -61,6 +61,34 @@ function planFor(type: RowType, saturday: boolean) {
           }
 }
 
+/** What to row and which video to follow. */
+export function RowPlan({ type, date }: { type: RowType; date: string }) {
+    const plan = planFor(type, isSaturday(date))
+    return (
+        <>
+            <Heading>{plan.title}</Heading>
+            <p>{plan.text}</p>
+            {plan.videos.map(video => (
+                <a
+                    key={video.url}
+                    href={video.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="my-3 block border border-input bg-background p-3 text-sm transition-[border-color] hover:border-neon"
+                >
+                    <b className="text-neon">▶ {video.title}</b>
+                    <span className="text-muted-foreground">
+                        {' '}
+                        · {video.length}
+                        <br />
+                        {video.note}
+                    </span>
+                </a>
+            ))}
+        </>
+    )
+}
+
 export default function RowSession({
     type,
     draft,
@@ -68,28 +96,10 @@ export default function RowSession({
     type: RowType
     draft: Draft
 }) {
-    const plan = planFor(type, isSaturday(draft.date))
     return (
         <>
-            <Card title={plan.title}>
-                <p>{plan.text}</p>
-                {plan.videos.map(video => (
-                    <a
-                        key={video.url}
-                        href={video.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="my-3 block border border-input bg-background p-3 text-sm transition-[border-color] hover:border-neon"
-                    >
-                        <b className="text-neon">▶ {video.title}</b>
-                        <span className="text-muted-foreground">
-                            {' '}
-                            · {video.length}
-                            <br />
-                            {video.note}
-                        </span>
-                    </a>
-                ))}
+            <Card>
+                <RowPlan type={type} date={draft.date} />
                 <Dim className="mb-3">
                     Knee: three-quarter slide, lower damper, whatever the coach
                     cues. Shorten the slide further if the deep bend irritates

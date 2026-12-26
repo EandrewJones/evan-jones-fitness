@@ -1,6 +1,7 @@
 import { RiFireLine } from '@remixicon/react'
 import { useState } from 'react'
 import { BigButton, Card, Chips, Dim, Tap } from '~/components/kit'
+import SleepCheck from '~/components/SleepCheck'
 import RowSession from '~/components/RowSession'
 import StrengthPlan from '~/components/StrengthPlan'
 import Summary, { StepBack } from '~/components/Summary'
@@ -12,6 +13,7 @@ import {
     useStore,
     useToday,
 } from '~/lib/store'
+import { morningOf, sayTime } from '~/lib/mornings'
 import { weekStreak } from '~/lib/stats'
 import { stopTimer } from '~/lib/timer'
 import {
@@ -31,6 +33,7 @@ export default function Today() {
     const draft = draftFor(state, today)
     const { type, planned } = draft
     const streak = weekStreak(state.log, today, state.prefs.goal)
+    const morning = draft.finished ? null : morningOf(state, today)
     const logged = state.log.find(s => s.id === draft.sessionId)
 
     return (
@@ -46,6 +49,7 @@ export default function Today() {
             </div>
             <WeekStrip log={state.log} today={today} />
             <KneeCheck today={today} />
+            <SleepCheck draft={draft} />
             {state.prefs.flare && (
                 <div className="my-3 border-l-2 border-destructive bg-destructive/10 p-3 text-sm">
                     <b>Flare-up mode is on.</b> Nothing here loads the knee. Row
@@ -53,6 +57,13 @@ export default function Today() {
                     flat ground. Turn it off in Settings once stairs are
                     pain-free.
                 </div>
+            )}
+            {morning && (
+                <Dim>
+                    Best start {sayTime(morning.start)}. Latest{' '}
+                    {sayTime(morning.latest)} to finish by{' '}
+                    {sayTime(state.prefs.reminders.doneBy)}.
+                </Dim>
             )}
             {type !== planned && !draft.finished && (
                 <Dim>Instead of {TYPES[planned].toLowerCase()}</Dim>

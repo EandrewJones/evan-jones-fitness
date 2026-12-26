@@ -151,6 +151,7 @@ export function finishSession() {
     const session = sessionFrom(store, draft, crypto.randomUUID(), Date.now())
     if (!session) return false
     addSession(session)
+    void navigator.clearAppBadge?.()
     updateDraft(() => ({ finished: true, sessionId: session.id }))
     return true
 }

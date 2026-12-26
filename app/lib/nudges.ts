@@ -1,114 +1,258 @@
 // What the push notifications say, and when. Runs in the Worker.
-import { shortName } from './moves'
+import { bedtime, morningOf, sayTime, toMinutes, toTime } from './mornings'
 import { muscleSets, sessionsToGoal, sum, totals, weekStreak } from './stats'
 import {
     addDays,
     draftFor,
-    levelOf,
+    kneeCheckFor,
     parseDate,
+    plannedType,
     readyToProgress,
     TYPES,
     weekCount,
     weekStart,
     workoutOf,
+    type Reminders,
     type State,
 } from './training'
 
 export interface Nudge {
-    kind: 'plan' | 'nudge' | 'recap' | 'test'
+    kind: 'wake' | 'start' | 'last' | 'missed' | 'bed' | 'recap' | 'test'
     title: string
     body: string
     url: string
 }
 
+type Text = [title: string, body: string]
+
+const RECAP_AT = '17:00'
+/** The missed-workout message waits this long after the finish time. */
+const MISSED_AFTER = 15
+/** Late scheduled runs still send within this many minutes. */
+const GRACE = 20
+
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
 /** A different line each day, the same one if asked twice. */
-const pick = (lines: string[], date: string) =>
-    lines[Math.floor(parseDate(date).getTime() / 86_400_000) % lines.length]
+const pick = <T>(lines: T[], date: string) =>
+    lines[Math.round(parseDate(date).getTime() / 86_400_000) % lines.length]
 
-function planFor(state: State, date: string): Nudge | null {
+/** The day's session by name: a routine, or a kind of rowing. */
+function nameOf(state: State, date: string) {
     const draft = draftFor(state, date)
-    if (draft.type === 'off') return null
-    if (draft.type !== 'strength') {
-        const body = {
-            easy: 'Easy pace, full sentences. Pick a video and let the legs tick over.',
-            intervals:
-                'About 16 hard minutes. Warm up properly and it flies by.',
-            sprints: 'Short and sharp. Ten easy minutes first, then go.',
-        }[draft.type]
-        return {
-            kind: 'plan',
-            title: `Today: ${TYPES[draft.type]}`,
-            body,
-            url: '/',
-        }
-    }
-    const { routine, moves } = workoutOf(state, draft)
-    const ready = moves.find(m => readyToProgress(state, m))
-    const names = moves
-        .slice(0, 3)
-        .map(m => shortName(m.levels[levelOf(state.prefs, m)]).toLowerCase())
-    return {
-        kind: 'plan',
-        title: `Today: ${routine.name}`,
-        body: ready
-            ? `You topped out on ${ready.label.toLowerCase()} last time. Today, make it harder.`
-            : `Starts with ${names.join(', ')}. ${routine.note}`,
-        url: '/',
-    }
+    return draft.type === 'strength'
+        ? workoutOf(state, draft).routine.name
+        : TYPES[draft.type]
 }
 
-function nudgeFor(state: State, date: string): Nudge | null {
-    const { log, prefs } = state
+/**
+ * Training days in a row that went by with nothing logged, before `date`.
+ * Counts back to the last session or pause, so a new log starts at none.
+ */
+export function missedBefore({ log, prefs }: State, date: string) {
+    const last = log.at(-1)?.date
+    if (!last) return 0
+    const since = [last, prefs.reminders.pausedUntil].sort().at(-1)!
+    let missed = 0
+    for (let day = addDays(date, -1); day > since; day = addDays(day, -1)) {
+        if (plannedType(day) !== 'off') missed++
+    }
+    return missed
+}
+
+/* ---------- the messages ---------- */
+
+function wake(state: State, date: string): Text {
+    const { start } = morningOf(state, date)!
     const draft = draftFor(state, date)
-    if (draft.type === 'off') return null
-    const nudge = (title: string, body: string): Nudge => ({
-        kind: 'nudge',
-        title,
-        body,
-        url: '/',
-    })
-    const last = log.at(-1)
-    if (last && last.date < addDays(date, -4)) {
-        return nudge(
-            'Easy way back in',
-            'It has been a few days. Do the Express workout, or ten minutes on the rower. Starting is the whole job.'
-        )
+    const ready =
+        draft.type === 'strength' &&
+        workoutOf(state, draft).moves.find(m => readyToProgress(state, m))
+    const knee = kneeCheckFor(state.log, date)
+    const extra = knee
+        ? 'Tap to log your sleep and how the knee feels.'
+        : ready
+          ? `You topped out on ${ready.label.toLowerCase()} last time, so go harder today.`
+          : 'Tap to log how you slept.'
+    return [
+        `${nameOf(state, date)} at ${sayTime(start)}`,
+        `Water, daylight, walk around a bit. ${extra}`,
+    ]
+}
+
+function start(state: State, date: string): Text {
+    const { length } = morningOf(state, date)!
+    const missed = missedBefore(state, date)
+    const name = nameOf(state, date)
+    if (missed >= 2 && state.prefs.reminders.tone !== 'kind') {
+        return [
+            'Today is the day you come back',
+            `${plural(missed, 'workout')} missed. ${name} is ${length} minutes. Go now, before you negotiate with yourself.`,
+        ]
     }
-    const left = sessionsToGoal(log, date, prefs.goal)
-    const streak = weekStreak(log, date, prefs.goal)
-    if (left === 1) {
-        return nudge(
-            'One session to go',
-            streak > 0
-                ? `Finish today and your streak reaches ${plural(streak + 1, 'week')}.`
-                : 'Finish today and this week counts.'
-        )
-    }
-    return nudge(
+    return [
+        `Time to train: ${name}`,
         pick(
             [
-                'Still time today',
-                'Ten minutes is enough to start',
-                'Your future knees say thanks',
-                'Warm up, then decide',
+                `You're awake, warm enough and out of excuses. ${length} minutes.`,
+                `${length} minutes, then it's done for the day.`,
+                'Same time every day is how this becomes automatic. Start the warm-up.',
+                'Just do the first warm-up round. The rest tends to follow.',
             ],
             date
         ),
-        `${TYPES[draft.type]} is waiting. ${
-            left > 0
-                ? `${plural(left, 'session')} left to hit your week.`
-                : 'You already hit your goal; this one is a bonus.'
-        }`
-    )
+    ]
 }
 
-function recapFor(state: State, date: string): Nudge | null {
-    const from = weekStart(date)
-    const week = state.log.filter(s => s.date >= from)
-    if (!week.length) return null
-    const { goal } = state.prefs
+function last(state: State, date: string): Text {
+    const { doneBy } = state.prefs.reminders
+    return [
+        `Last call to finish by ${sayTime(doneBy)}`,
+        draftFor(state, date).type === 'strength'
+            ? 'Start in the next few minutes, or pick Express: four moves, still counts.'
+            : 'Start in the next few minutes. A shorter row still counts.',
+    ]
+}
+
+/** Guilt, rising with each miss. About showing up, never about the body. */
+const MISSED: Record<Reminders['tone'], [Text[], Text[], Text[]]> = {
+    kind: [
+        [
+            ['Missed this morning', 'It happens. Tomorrow is a clean start.'],
+            [
+                'No workout today',
+                'One miss changes nothing. Two is a pattern, so be there for the next one.',
+            ],
+        ],
+        [
+            [
+                'A couple missed now',
+                'Make the next one tiny: Express, or ten minutes on the rower.',
+            ],
+        ],
+        [
+            [
+                'Still here when you are',
+                'Ten easy minutes is a real comeback. Pick a day and tell the app.',
+            ],
+        ],
+    ],
+    firm: [
+        [
+            [
+                'You skipped it',
+                'The time came and went. So did you, apparently, just not to the workout.',
+            ],
+            [
+                'The rower noticed',
+                'It was ready this morning. You had one job before breakfast.',
+            ],
+            [
+                "That was today's workout",
+                'It passed quietly, without you in it. Be there for the next one.',
+            ],
+        ],
+        [
+            [
+                'That is two in a row',
+                'One is life. Two is a decision. The next one is not optional.',
+            ],
+            [
+                'Your plan is talking about you',
+                'You wrote it. You agreed to it. You have now ignored it twice.',
+            ],
+        ],
+        [
+            [
+                'Remember me?',
+                '{n} workouts missed. Past you built this app for exactly this moment.',
+            ],
+            [
+                '{n} missed and counting',
+                'You told your phone to guilt you, and it is doing its job. Your turn.',
+            ],
+        ],
+    ],
+    ruthless: [
+        [
+            [
+                'Weak excuse, whatever it was',
+                'You were awake. You had the time. You chose the phone.',
+            ],
+            [
+                'Skipped. Noted.',
+                'You will feel this at bedtime. Good. Remember it when you wake up.',
+            ],
+        ],
+        [
+            [
+                'Twice now',
+                'You are practising quitting, and you are getting good at it.',
+            ],
+            [
+                'Two misses',
+                'Nobody is coming to do this for you. Next session, no debate.',
+            ],
+        ],
+        [
+            [
+                '{n} in a row. Wow.',
+                'You built an entire app to avoid this exact outcome. Impressive work.',
+            ],
+            [
+                'Should I delete the workouts?',
+                '{n} missed. Prove me wrong at the next one.',
+            ],
+        ],
+    ],
+}
+
+function missed(state: State, date: string): Text {
+    const { log, prefs } = state
+    // A sore knee is a reason, not an excuse.
+    const tone = prefs.flare ? 'kind' : prefs.reminders.tone
+    const count = missedBefore(state, date) + 1
+    const [title, body] = pick(MISSED[tone][Math.min(count, 3) - 1], date)
+    const fill = (text: string) => text.replaceAll('{n}', String(count))
+
+    // The streak is at stake while the week can still be saved.
+    const streak = weekStreak(log, date, prefs.goal)
+    const left = sessionsToGoal(log, date, prefs.goal)
+    const daysLeft = Array.from({ length: 6 }, (_, i) => addDays(date, i + 1))
+        .filter(day => weekStart(day) === weekStart(date))
+        .filter(day => plannedType(day) !== 'off').length
+    const stakes =
+        streak > 0 && left > 0
+            ? left <= daysLeft
+                ? ` Your ${streak}-week streak needs ${left} of the next ${plural(daysLeft, 'training day')}.`
+                : ` Your ${streak}-week streak needs an extra session to survive.`
+            : ''
+    return [fill(title), fill(body) + stakes]
+}
+
+function bed(state: State, tomorrow: string): Text {
+    const { reminders } = state.prefs
+    const { lightsOut } = bedtime(reminders)
+    const plan = morningOf(state, tomorrow)
+    return [
+        `Lights out by ${sayTime(lightsOut)}`,
+        plan
+            ? `That gives you ${reminders.sleepHours} hours or more before ${nameOf(state, tomorrow)} at ${sayTime(plan.start)}. Put your kit out now.`
+            : `Rest day tomorrow. Recovery only works if you sleep, so take the ${reminders.sleepHours} hours.`,
+    ]
+}
+
+function recap(state: State, date: string): Text {
+    const { log, prefs } = state
+    const week = log.filter(s => s.date >= weekStart(date))
+    if (!week.length) {
+        return [
+            'Your week: nothing',
+            prefs.flare || prefs.reminders.tone === 'kind'
+                ? 'New week tomorrow. Start with the smallest session you can.'
+                : 'Not one session. Tomorrow is Monday, and Monday is Foundation.',
+        ]
+    }
     const sets = sum(week.map(s => totals(s).sets))
     const minutes = sum(week.map(s => s.minutes ?? 0))
     const top = Object.entries(muscleSets(week, date)).sort(
@@ -118,43 +262,73 @@ function recapFor(state: State, date: string): Nudge | null {
         sets && `${plural(sets, 'set')}, mostly ${top[0].toLowerCase()}`,
         minutes && `${minutes} min of rowing`,
     ].filter(Boolean)
-    const streak = weekStreak(state.log, date, goal)
-    return {
-        kind: 'recap',
-        title: `Your week: ${plural(weekCount(state.log, date), 'session')}`,
-        body: `${parts.join(' and ')}. ${
+    const streak = weekStreak(log, date, prefs.goal)
+    return [
+        `Your week: ${plural(weekCount(log, date), 'session')}`,
+        `${parts.join(' and ')}. ${
             streak > 0
                 ? `Streak: ${plural(streak, 'week')}.`
-                : 'Fresh start tomorrow.'
+                : `Goal is ${prefs.goal}. Next week.`
         }`,
-        url: '/progress',
-    }
+    ]
 }
 
-const toMinutes = (time: string) => {
-    const [h, m] = time.split(':').map(Number)
-    return h * 60 + m
-}
+/* ---------- when ---------- */
 
 /** The nudges to send at a local time (HH:MM). The caller sends each once. */
 export function dueNudges(state: State, date: string, time: string): Nudge[] {
-    const { reminders } = state.prefs
-    // An hour of grace, in case a scheduled run is late.
-    const due = (at: string) => {
+    const { log, prefs } = state
+    const { reminders } = prefs
+    if (date < reminders.pausedUntil) return []
+
+    const nudges: Nudge[] = []
+    function offer(
+        kind: Nudge['kind'],
+        on: boolean,
+        at: string,
+        write: () => Text
+    ) {
         const late = toMinutes(time) - toMinutes(at)
-        return late >= 0 && late < 60
+        if (!on || late < 0 || late >= GRACE) return
+        const [title, body] = write()
+        const url = kind === 'recap' ? '/progress' : '/'
+        nudges.push({ kind, title, body, url })
     }
-    const trained = state.log.some(s => s.date === date)
-    const sunday = parseDate(date).getDay() === 0
-    return [
-        reminders.plan && !trained && due(reminders.planAt)
-            ? planFor(state, date)
-            : null,
-        reminders.nudge && !trained && due(reminders.nudgeAt)
-            ? nudgeFor(state, date)
-            : null,
-        reminders.recap && sunday && due(reminders.nudgeAt)
-            ? recapFor(state, date)
-            : null,
-    ].filter(n => n !== null)
+
+    const plan = morningOf(state, date)
+    const draft = draftFor(state, date)
+    if (plan && !draft.finished && !log.some(s => s.date === date)) {
+        const { wakeTo, doneBy } = reminders
+        const waiting = !draft.startedAt
+        // Skipped when it would arrive right after the start message.
+        const roomForLast = toMinutes(plan.latest) - toMinutes(plan.start) >= 20
+        offer('wake', reminders.wake, wakeTo, () => wake(state, date))
+        offer('start', reminders.start && waiting, plan.start, () =>
+            start(state, date)
+        )
+        offer(
+            'last',
+            reminders.last && waiting && roomForLast,
+            toTime(toMinutes(plan.latest) - 5),
+            () => last(state, date)
+        )
+        // Someone who has met the week's goal has earned the day off.
+        offer(
+            'missed',
+            reminders.missed && sessionsToGoal(log, date, prefs.goal) > 0,
+            toTime(toMinutes(doneBy) + MISSED_AFTER),
+            () => missed(state, date)
+        )
+    }
+    const { windDown } = bedtime(reminders)
+    // A wind-down after midnight is already on the morning's date.
+    const tomorrow = toMinutes(windDown) < 720 ? date : addDays(date, 1)
+    offer('bed', reminders.bed, windDown, () => bed(state, tomorrow))
+    offer(
+        'recap',
+        reminders.recap && parseDate(date).getDay() === 0,
+        RECAP_AT,
+        () => recap(state, date)
+    )
+    return nudges
 }

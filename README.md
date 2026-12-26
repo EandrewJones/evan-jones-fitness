@@ -18,3 +18,11 @@ pnpm run deploy    # build, migrate D1, deploy (`pnpm deploy` is a different, bu
 ```
 
 Needs `wrangler login` and two Worker secrets: `PASSWORD`, and `VAPID_KEY`, a private P-256 JWK that signs push notifications (replacing it means turning notifications on again on each device). To change the passphrase, which signs out every device: `pnpm exec wrangler secret put PASSWORD`. Use a long random one; login attempts are not rate limited.
+
+## Why the reminders say what they say
+
+- Seven or more hours of sleep: [AASM and SRS consensus, 2015](https://pubmed.ncbi.nlm.nih.gov/26194576/).
+- Wait 30 minutes or more after waking: grogginess typically clears in [15 to 30 minutes](https://www.frontiersin.org/articles/10.3389/fphys.2020.00254/full).
+- Longer before strength work: bending stress on the lumbar discs is [much higher early in the morning](https://pubmed.ncbi.nlm.nih.gov/3589804). The 45 minutes is a judgement, not a published figure.
+- After a bad night, train anyway but ease off intervals: performance drops [about 7.6% overall, mostly later in the day](https://pmc.ncbi.nlm.nih.gov/articles/PMC9584849/), and [high-intensity work suffers most](https://pmc.ncbi.nlm.nih.gov/articles/PMC11246080).
+- Same time every day: linked to [stronger exercise habits](https://pmc.ncbi.nlm.nih.gov/articles/PMC8764567), though the evidence is observational.

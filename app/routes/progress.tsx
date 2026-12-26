@@ -9,26 +9,17 @@ import {
 } from '~/components/charts'
 import { Thumbnail } from '~/components/Figure'
 import { Card, Dim, Heading, Tap, Tile } from '~/components/kit'
+import SessionDetails, { describe, factsOf } from '~/components/SessionDetails'
 import Sheet from '~/components/Sheet'
-import { findMove, MOVES, type Move } from '~/lib/moves'
+import { MOVES, type Move } from '~/lib/moves'
 import { ROUTINES } from '~/lib/routines'
-import {
-    muscleSets,
-    pace,
-    recordsIn,
-    rowingByWeek,
-    sum,
-    totals,
-    weekStreak,
-} from '~/lib/stats'
+import { muscleSets, recordsIn, rowingByWeek, weekStreak } from '~/lib/stats'
 import { addSession, deleteSession, useStore, useToday } from '~/lib/store'
-import { clock } from '~/lib/timer'
 import {
     levelOf,
     niceDate,
     TYPES,
     weekCount,
-    type Item,
     type Session,
 } from '~/lib/training'
 
@@ -52,6 +43,7 @@ export default function Progress() {
     const muscles = Object.entries(muscleSets(log, today))
     const rowing = rowingByWeek(log, today, 8)
     const knee = log.filter(s => s.knee !== undefined).slice(-20)
+    const nights = Object.entries(prefs.sleep).sort().slice(-20)
     const strength = MOVES.filter(m =>
         log.some(s => s.items?.some(i => i.id === m.id))
     )
@@ -106,6 +98,18 @@ export default function Progress() {
                     />
                 </Card>
             )}
+            {nights.length > 1 && (
+                <Card title="Hours of sleep">
+                    <TrendChart
+                        name="Sleep"
+                        max={8}
+                        points={nights.map(([date, hours]) => ({
+                            value: hours,
+                            label: `${niceDate(date)}: ${hours === 4 ? 'under 5' : hours === 8 ? '8 or more' : hours} hours`,
+                        }))}
+                    />
+                </Card>
+            )}
             {knee.length > 1 && (
                 <Card title="Worst knee pain per session">
                     <TrendChart
@@ -139,9 +143,6 @@ export default function Progress() {
 
 const ROW =
     'flex min-h-14 w-full items-center gap-3 py-2 text-left active:bg-muted'
-
-const describe = (move: Move, item: Item) =>
-    `${item.sets.join(', ')} ${move.levels[item.level]?.unit ?? ''}${item.w ? ` at ${item.w} kg` : ''}`
 
 function MoveProgress({ move }: { move: Move }) {
     const { log, prefs } = useStore()
@@ -198,23 +199,11 @@ function MoveProgress({ move }: { move: Move }) {
     )
 }
 
-const EFFORT = ['', 'easy', 'fine', 'good', 'hard', 'max']
-
 function SessionRow({ session }: { session: Session }) {
     const { log } = useStore()
-    const { sets } = totals(session)
     const records = recordsIn(log, session).length
     const routine = ROUTINES.find(r => r.id === session.routine)
-    const speed = pace(session)
-    const facts = [
-        session.items ? `${sets} sets` : `${session.minutes} min`,
-        session.seconds && clock(session.seconds),
-        session.meters && `${session.meters} m`,
-        speed && `${speed} per 500 m`,
-        session.effort && `felt ${EFFORT[session.effort]}`,
-        session.flare && 'flare-up mode',
-        session.planned && `instead of ${TYPES[session.planned].toLowerCase()}`,
-    ].filter(Boolean)
+    const facts = factsOf(session)
 
     return (
         <Sheet
@@ -242,23 +231,7 @@ function SessionRow({ session }: { session: Session }) {
         >
             {({ close }) => (
                 <>
-                    <Dim className="mt-0">{facts.join(' · ')}</Dim>
-                    {session.items?.map(item => {
-                        const move = findMove(item.id)
-                        return (
-                            <div
-                                key={`${item.id}${item.level}`}
-                                className="border-t py-2 text-sm"
-                            >
-                                {move?.levels[item.level]?.name ?? item.id}
-                                <div className="text-muted-foreground">
-                                    {move
-                                        ? describe(move, item)
-                                        : sum(item.sets)}
-                                </div>
-                            </div>
-                        )
-                    })}
+                    <SessionDetails session={session} />
                     <Tap
                         variant="destructive"
                         className="mt-4 w-full"
