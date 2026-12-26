@@ -49,27 +49,31 @@ self.addEventListener('fetch', event => {
     )
 })
 
-self.addEventListener('push', event => {
-    const { title, body, url, kind } = event.data.json()
+self.addEventListener('push', event => event.waitUntil(show(event.data.json())))
+
+async function show({ title, body, url, kind, keep }) {
     // A dot on the app icon while a workout is owed.
     const owed = ['start', 'last', 'missed'].includes(kind)
     const badge = owed
         ? self.navigator.setAppBadge?.(1)
         : self.navigator.clearAppBadge?.()
-    event.waitUntil(
-        Promise.all([
-            self.registration.showNotification(title, {
-                body,
-                // Each replaces the day's earlier ones instead of piling up.
-                tag: kind === 'recap' ? 'recap' : 'today',
-                renotify: true,
-                icon: '/apple-touch-icon.png',
-                data: { url },
-            }),
-            badge?.catch(() => {}),
-        ])
-    )
-})
+    // Clear the day's earlier ones, so they don't pile up. Closing them rather
+    // than reusing one tag means every message alerts as a new one.
+    if (!keep) {
+        const shown = await self.registration
+            .getNotifications()
+            .catch(() => [])
+        for (const old of shown) if (old.tag !== 'recap') old.close()
+    }
+    await self.registration.showNotification(title, {
+        body,
+        tag: kind,
+        renotify: true,
+        icon: '/apple-touch-icon.png',
+        data: { url },
+    })
+    await badge?.catch(() => {})
+}
 
 self.addEventListener('notificationclick', event => {
     event.notification.close()

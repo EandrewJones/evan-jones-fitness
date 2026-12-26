@@ -3,7 +3,7 @@ import { limbs, poseAt, type Form } from './figure'
 import { FORMS } from './forms'
 import { findMove, MOVES } from './moves'
 import { bedtime, toTime } from './mornings'
-import { dueNudges, missedBefore } from './nudges'
+import { dueNudges, missedBefore, sampleNudges } from './nudges'
 import { ROUTINES } from './routines'
 import { recordsIn, weekStreak } from './stats'
 import {
@@ -361,6 +361,25 @@ describe('nudges', () => {
                         expect(n.body).toMatch(/[.!?]$/)
                     }
             }
+    })
+
+    it('samples every message, even when today is done, off or paused', () => {
+        const done = state(reminders({ pausedUntil: '2027-01-30' }), [
+            strength([8]),
+        ])
+        for (const [s, date] of [
+            [done, MON],
+            [state(), sunday],
+        ] as const) {
+            expect(sampleNudges(s, date).map(n => n.kind)).toEqual([
+                'wake',
+                'start',
+                'last',
+                'missed',
+                'bed',
+                'recap',
+            ])
+        }
     })
 
     it('leaves the promised sleep before the earliest wake-up', () => {

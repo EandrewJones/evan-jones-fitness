@@ -5,7 +5,14 @@ import {
     sessionCookie,
 } from './auth'
 import { publicKey } from './push'
-import { notify, removeSubscription, sendDueReminders } from './reminders'
+import {
+    localTime,
+    notify,
+    readState,
+    removeSubscription,
+    sendDueReminders,
+} from './reminders'
+import { sampleNudges } from '../app/lib/nudges'
 
 const SITE = 'https://fitness.evanjones.dev'
 
@@ -88,23 +95,34 @@ async function deleteSession(db: D1Database, id: string) {
     return reply({ ok: true })
 }
 
-async function pushRoutes(route: string, request: Request, env: Env) {
+async function pushRoutes(
+    route: string,
+    request: Request,
+    env: Env,
+    ctx: ExecutionContext
+) {
     if (!env.VAPID_KEY) return reply({ error: 'VAPID_KEY is not set' }, 500)
     if (route === 'GET /api/push') {
         return reply({ key: publicKey(env.VAPID_KEY) })
     }
     if (route === 'POST /api/push/test') {
-        const sent = await notify(
-            env.DB,
-            {
-                kind: 'test',
-                title: 'Notifications work',
-                body: 'See you at the next workout.',
-                url: '/',
-            },
-            env.VAPID_KEY,
-            SITE
-        )
+        const state = await readState(env.DB)
+        const { date } = localTime(new Date(), state.prefs.reminders.tz)
+        const key = env.VAPID_KEY
+        const [first, ...rest] = sampleNudges(state, date)
+        const sent = await notify(env.DB, first, key, SITE)
+        // Spaced out to be told apart, and done within the 30 seconds that
+        // work may go on after the reply.
+        if (sent) {
+            ctx.waitUntil(
+                (async () => {
+                    for (const nudge of rest) {
+                        await scheduler.wait(5000)
+                        await notify(env.DB, nudge, key, SITE)
+                    }
+                })()
+            )
+        }
         return reply({ sent })
     }
     const body = await readObject(request)
@@ -142,7 +160,7 @@ export default {
         )
     },
 
-    async fetch(request, env) {
+    async fetch(request, env, ctx) {
         // Fail closed if the secret was never set.
         if (!env.PASSWORD) return reply({ error: 'PASSWORD is not set' }, 500)
 
@@ -168,7 +186,7 @@ export default {
         if (route === 'GET /api/state') return getState(env.DB)
         if (route === 'PUT /api/prefs') return putPrefs(request, env.DB)
         if (/^\S+ \/api\/push(\/test)?$/.test(route)) {
-            return pushRoutes(route, request, env)
+            return pushRoutes(route, request, env, ctx)
         }
         const session = route.match(
             /^(PUT|DELETE) \/api\/sessions\/([\w-]{1,64})$/

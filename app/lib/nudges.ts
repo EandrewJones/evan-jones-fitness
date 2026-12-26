@@ -21,6 +21,8 @@ export interface Nudge {
     title: string
     body: string
     url: string
+    /** Leaves earlier notifications on screen; for the test. */
+    keep?: boolean
 }
 
 type Text = [title: string, body: string]
@@ -331,4 +333,27 @@ export function dueNudges(state: State, date: string, time: string): Nudge[] {
         () => recap(state, date)
     )
     return nudges
+}
+
+/** One of each real message, numbered, as the next training day would have it. */
+export function sampleNudges(state: State, today: string): Nudge[] {
+    // Whatever is set up or logged today must not hide a message.
+    const s = { ...state, prefs: { ...state.prefs, draft: null } }
+    let day = today
+    while (!morningOf(s, day)) day = addDays(day, 1)
+    const messages: [Nudge['kind'], Text][] = [
+        ['wake', wake(s, day)],
+        ['start', start(s, day)],
+        ['last', last(s, day)],
+        ['missed', missed(s, day)],
+        ['bed', bed(s, day)],
+        ['recap', recap(s, today)],
+    ]
+    return messages.map(([kind, [title, body]], i) => ({
+        kind,
+        title: `${i + 1}/${messages.length} ${title}`,
+        body,
+        url: kind === 'recap' ? '/progress' : '/',
+        keep: true,
+    }))
 }

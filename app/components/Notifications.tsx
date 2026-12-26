@@ -45,6 +45,7 @@ export default function Notifications() {
     const { reminders } = prefs
     const today = useToday()
     const paused = today < reminders.pausedUntil
+    const [testing, setTesting] = useState(false)
     const [status, setStatus] = useState<PushStatus | null>(null)
 
     useEffect(() => {
@@ -67,9 +68,16 @@ export default function Notifications() {
     }
 
     async function test() {
+        setTesting(true)
+        // Until the last one is out.
+        setTimeout(() => setTesting(false), 30_000)
         try {
             const sent = await testPush()
-            toast(sent ? 'Sent. It should arrive in seconds.' : 'Not delivered')
+            toast(
+                sent
+                    ? 'Six are coming, 5 seconds apart. Lock your phone now.'
+                    : 'Not delivered. Turn notifications off and on again.'
+            )
         } catch {
             toast("Can't reach the server")
         }
@@ -162,9 +170,10 @@ export default function Notifications() {
                         )}
                         <Tap
                             className="mt-3 w-full"
+                            disabled={testing}
                             onClick={() => void test()}
                         >
-                            Send a test
+                            {testing ? 'Sending…' : 'Test all six messages'}
                         </Tap>
                     </>
                 )}
