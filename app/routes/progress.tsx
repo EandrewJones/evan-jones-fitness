@@ -5,7 +5,9 @@ import { Card, Chips, Dim, Tap } from '~/components/kit'
 import { MOVES, type Move } from '~/lib/moves'
 import { deleteSession, importBackup, useStore, useToday } from '~/lib/store'
 import {
+    fitsEquipment,
     lastDone,
+    levelOf,
     niceDate,
     parseBackup,
     TYPES,
@@ -14,8 +16,11 @@ import {
 } from '~/lib/training'
 
 export default function Progress() {
-    const { log } = useStore()
+    const { prefs, log } = useStore()
     const today = useToday()
+    const moves = MOVES.filter(
+        m => fitsEquipment(prefs, m) || lastDone(log, m.id)
+    )
     return (
         <>
             <h1 className="text-2xl font-semibold">Progress</h1>
@@ -23,7 +28,7 @@ export default function Progress() {
                 {log.length} sessions logged · {weekCount(log, today)} this week
             </Dim>
             <Card title="Strength">
-                {MOVES.map(move => (
+                {moves.map(move => (
                     <MoveProgress key={move.id} move={move} />
                 ))}
                 <Dim>
@@ -49,7 +54,7 @@ export default function Progress() {
 
 function MoveProgress({ move }: { move: Move }) {
     const { prefs, log } = useStore()
-    const level = Math.min(prefs.levels[move.id] ?? 0, move.levels.length - 1)
+    const level = levelOf(prefs, move)
     const last = lastDone(log, move.id)
     const totals = log
         .flatMap(s => s.items ?? [])

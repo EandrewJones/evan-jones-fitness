@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { BigButton, Card, Chips, Dim, Tap } from '~/components/kit'
+import FormSheet from '~/components/FormSheet'
 import MoveCard from '~/components/MoveCard'
 import RowSession from '~/components/RowSession'
-import { resetTimer, skipRest } from '~/lib/clock'
+import { skipRest } from '~/lib/rest'
 import {
     addSession,
     getStore,
@@ -41,7 +42,8 @@ export default function Today() {
                     <b>Flare-up mode is on.</b> No squats. Keep deadlifts,
                     bridges, upper body and hip work. Row easy at a short slide
                     only if pain-free, otherwise walk on flat ground. No
-                    intervals. Turn it off in Rules once stairs are pain-free.
+                    intervals. Turn it off in Settings once stairs are
+                    pain-free.
                 </div>
             )}
             {draft.finished ? (
@@ -81,7 +83,6 @@ function finish(today: string) {
     }
     addSession(session)
     updateDraft(() => ({ finished: true }))
-    if (draft.type !== 'strength') resetTimer()
     skipRest()
     window.scrollTo(0, 0)
     toast('Session logged')
@@ -91,6 +92,12 @@ function StrengthSession({ draft }: { draft: Draft }) {
     const { prefs } = useStore()
     return (
         <>
+            {!prefs.equipment.kb && (
+                <Dim>
+                    No kettlebell selected, so today uses band and bodyweight
+                    versions. Update your equipment in Settings when it arrives.
+                </Dim>
+            )}
             <Card title="Warm-up · 5 min">
                 <p className="mb-3">
                     15 banded clamshells per side, 10 glute bridges, 10 banded
@@ -114,6 +121,25 @@ function StrengthSession({ draft }: { draft: Draft }) {
                         </Tap>
                     ))}
                 </Chips>
+                <div className="mt-3">
+                    <Chips>
+                        <FormSheet
+                            form="clam"
+                            title="Clamshell"
+                            label="Clamshell form"
+                        />
+                        <FormSheet
+                            form="bridge"
+                            title="Glute bridge"
+                            label="Glute bridge form"
+                        />
+                        <FormSheet
+                            form="latstep"
+                            title="Lateral steps"
+                            label="Lateral steps form"
+                        />
+                    </Chips>
+                </div>
             </Card>
             {[1, 2, 3].map(pair => {
                 const moves = activeMoves(prefs).filter(m => m.pair === pair)
@@ -141,7 +167,6 @@ function Swap({ draft }: { draft: Draft }) {
 
     function choose(type: SessionType) {
         setOpen(false)
-        resetTimer()
         // A fresh draft. `swapped` keeps the schedule from changing it back.
         updateDraft(() => ({
             type,

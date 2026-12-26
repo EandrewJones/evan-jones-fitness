@@ -1,26 +1,65 @@
-import {
-    BigButton,
-    Card,
-    Chips,
-    Dim,
-    NumberField,
-    Stepper,
-    Tap,
-} from '~/components/kit'
-import {
-    formatMs,
-    pauseTimer,
-    resetTimer,
-    resumeTimer,
-    setTimerTarget,
-    startTimer,
-    timerMs,
-    useClock,
-    type RowType,
-} from '~/lib/clock'
-import { updateDraft, updatePrefs, useStore } from '~/lib/store'
-import { minutesOf, phasesFor, type Draft } from '~/lib/training'
-import { cn } from '~/lib/utils'
+import FormSheet from '~/components/FormSheet'
+import { Card, Dim, NumberField, Stepper } from '~/components/kit'
+import { updateDraft } from '~/lib/store'
+import { isSaturday, minutesOf, type Draft } from '~/lib/training'
+
+const VIDEOS = {
+    chill: {
+        title: '30 Minute Rowing Machine Workout - Chill Distance Row',
+        length: '39 min',
+        url: 'https://app.darkhorserowing.com/on-demand-workouts/30-minute-rowing-machine-workout---chill-distance-row',
+        note: 'Relaxing recovery row. This opens the Dark Horse page; the same video is on their YouTube channel.',
+    },
+    lofi: {
+        title: 'Lofi Hip Hop Workout - Beats to Row Along to',
+        length: '60 min',
+        url: 'https://www.youtube.com/watch?v=UpuuQjeyr6Y',
+        note: 'Gentle distance row. Stop at 40 minutes if you are short on time.',
+    },
+    lap: {
+        title: '20 Minute Sprint Intervals - Lap Yourself!',
+        length: '29 min',
+        url: 'https://www.youtube.com/watch?v=ibhwSNsREhI',
+        note: 'Twelve sprints of 45 s on, 1 min off. Do 6 to 8 of the 12 at first.',
+    },
+    power: {
+        title: '30 Minute ADVANCED Rowing Workout w/ Power Intervals',
+        length: '32 min',
+        url: 'https://www.youtube.com/watch?v=RQScgtOsY_c',
+        note: 'Closest hard-interval video found. It is not a 4×4, so treat its hard blocks as your hard efforts.',
+    },
+}
+
+type RowType = 'easy' | 'intervals' | 'sprints'
+
+function planFor(type: RowType, saturday: boolean) {
+    if (type === 'intervals') {
+        return {
+            title: 'Hard intervals',
+            text: "Goal: about 16 minutes of hard rowing in blocks, at an effort where you can only say a few words. The plan's own version is 10 min easy, 4 × (4 min hard, 3 min easy), 5 min easy.",
+            videos: [VIDEOS.power],
+        }
+    }
+    if (type === 'sprints') {
+        return {
+            title: 'Sprints · from week 5',
+            text: 'Short all-out efforts with easy rowing between. Warm up for 10 minutes first if the video does not.',
+            videos: [VIDEOS.lap],
+        }
+    }
+    const steady = 'Steady, conversational pace the whole way.'
+    return saturday
+        ? {
+              title: 'Easy row',
+              text: `${steady} Aim for 40 to 60 minutes; a hike or easy trail run also counts today.`,
+              videos: [VIDEOS.lofi, VIDEOS.chill],
+          }
+        : {
+              title: 'Easy row',
+              text: `${steady} Aim for 30 to 45 minutes.`,
+              videos: [VIDEOS.chill, VIDEOS.lofi],
+          }
+}
 
 export default function RowSession({
     type,
@@ -29,24 +68,46 @@ export default function RowSession({
     type: RowType
     draft: Draft
 }) {
-    const { prefs } = useStore()
-    const minutes = minutesOf(prefs, draft)
+    const plan = planFor(type, isSaturday(draft.date))
     return (
         <>
-            <Card title={TITLES[type]}>
-                <Instructions type={type} />
-                <Dim>
-                    Knee: three-quarter slide, lower damper. Shorten the slide
-                    further if the deep bend irritates it.
+            <Card title={plan.title}>
+                <p>{plan.text}</p>
+                {plan.videos.map(video => (
+                    <a
+                        key={video.url}
+                        href={video.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="my-3 block border border-input bg-background p-3 text-sm transition-[border-color] hover:border-neon"
+                    >
+                        <b className="text-neon">▶ {video.title}</b>
+                        <span className="text-muted-foreground">
+                            {' '}
+                            · {video.length}
+                            <br />
+                            {video.note}
+                        </span>
+                    </a>
+                ))}
+                <Dim className="mb-3">
+                    Knee: three-quarter slide, lower damper, whatever the coach
+                    cues. Shorten the slide further if the deep bend irritates
+                    it.
                 </Dim>
-                <TimerPanel type={type} />
+                <FormSheet
+                    form="row"
+                    title="Rowing stroke"
+                    label="Stroke form"
+                />
             </Card>
             <Card title="Log it">
                 <Stepper
                     label="Min"
-                    value={minutes}
-                    min={1}
-                    onChange={v => updateDraft(() => ({ minutes: v }))}
+                    value={minutesOf(draft)}
+                    step={5}
+                    min={5}
+                    onChange={minutes => updateDraft(() => ({ minutes }))}
                 />
                 <NumberField
                     label="Metres (optional)"
@@ -59,155 +120,5 @@ export default function RowSession({
                 />
             </Card>
         </>
-    )
-}
-
-const TITLES = {
-    easy: 'Easy row',
-    intervals: '4×4 intervals',
-    sprints: 'Sprints · from week 5',
-}
-
-function Instructions({ type }: { type: RowType }) {
-    const { prefs } = useStore()
-    if (type === 'intervals') {
-        return (
-            <p>
-                10 min easy, then 4 × (4 min hard, 3 min easy), then 5 min easy.
-                Hard means 90–95% of max heart rate: only a few words at a time.
-            </p>
-        )
-    }
-    if (type === 'sprints') {
-        return (
-            <>
-                <p className="mb-3">
-                    10 min easy, then rounds of 30 s all-out and 2:30 easy, then
-                    5 min easy. Swap for every other interval day.
-                </p>
-                <Chips>
-                    <span className="text-sm text-muted-foreground">
-                        Rounds
-                    </span>
-                    {[4, 5, 6, 7, 8].map(n => (
-                        <Tap
-                            key={n}
-                            on={prefs.sprintRounds === n}
-                            onClick={() => {
-                                resetTimer()
-                                updateDraft(() => ({ minutes: null }))
-                                updatePrefs({ sprintRounds: n })
-                            }}
-                        >
-                            {n}
-                        </Tap>
-                    ))}
-                </Chips>
-            </>
-        )
-    }
-    return (
-        <>
-            <p className="mb-3">
-                Steady, conversational pace (roughly 60–70% of max heart rate).
-                A hike or easy trail run also counts on Saturday.
-            </p>
-            <Chips>
-                <span className="text-sm text-muted-foreground">
-                    Target min
-                </span>
-                {[30, 45, 60].map(n => (
-                    <Tap
-                        key={n}
-                        on={prefs.easyTarget === n}
-                        onClick={() => {
-                            setTimerTarget(n * 60_000)
-                            updateDraft(() => ({ minutes: null }))
-                            updatePrefs({ easyTarget: n })
-                        }}
-                    >
-                        {n}
-                    </Tap>
-                ))}
-            </Chips>
-        </>
-    )
-}
-
-function TimerPanel({ type }: { type: RowType }) {
-    const { prefs } = useStore()
-    const { timer: current, now } = useClock()
-    const timer = current?.kind === type ? current : null
-    const easy = type === 'easy'
-
-    const phase = timer?.phases[timer.index]
-    const next = timer?.phases[timer.index + 1]
-    let label = 'Ready'
-    let detail = ''
-    if (timer?.status === 'done') label = 'Done'
-    else if (timer && easy) {
-        label = timer.status === 'running' ? 'Rowing' : 'Paused'
-        detail = `Target ${prefs.easyTarget} min`
-    } else if (timer && phase) {
-        label = phase.label + (timer.status === 'paused' ? ' (paused)' : '')
-        detail = next ? `Next: ${next.label}` : 'Last block'
-    }
-
-    const start = () =>
-        startTimer(
-            type,
-            type === 'easy' ? [] : phasesFor(type, prefs.sprintRounds),
-            prefs.easyTarget * 60_000
-        )
-
-    function pause() {
-        if (timer && easy) {
-            const minutes = Math.max(
-                1,
-                Math.round(timerMs(timer, Date.now()) / 60_000)
-            )
-            updateDraft(() => ({ minutes }))
-        }
-        pauseTimer()
-    }
-
-    const hard = phase?.kind === 'hard' && timer?.status !== 'done'
-    return (
-        <div className="mt-4 text-center">
-            <div
-                className={cn(
-                    'text-lg font-semibold',
-                    timer && (hard ? 'text-chart-2' : 'text-neon-2')
-                )}
-            >
-                {label}
-            </div>
-            <div className="text-7xl font-bold tabular-nums" role="timer">
-                {timer
-                    ? formatMs(timerMs(timer, now), easy)
-                    : easy
-                      ? '0:00'
-                      : '10:00'}
-            </div>
-            <Dim className="min-h-6">{detail}</Dim>
-            {!timer || timer.status === 'done' ? (
-                <BigButton onClick={start}>
-                    {timer ? 'Restart timer' : 'Start timer'}
-                </BigButton>
-            ) : (
-                <div className="flex gap-2">
-                    {timer.status === 'running' ? (
-                        <Tap className="flex-1" onClick={pause}>
-                            Pause
-                        </Tap>
-                    ) : (
-                        <Tap className="flex-1" onClick={resumeTimer}>
-                            Resume
-                        </Tap>
-                    )}
-                    <Tap onClick={resetTimer}>Reset</Tap>
-                </div>
-            )}
-        </div>
     )
 }

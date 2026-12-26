@@ -1,5 +1,5 @@
 // The training rules: pure functions of State and a YYYY-MM-DD date.
-import { MOVES, type Move } from './moves'
+import { isWeighted, MOVES, type Equipment, type Move } from './moves'
 
 export const TYPES = {
     strength: 'Strength',
@@ -28,7 +28,6 @@ export interface Session {
     items?: Item[]
     minutes?: number
     meters?: number
-    rounds?: number
 }
 
 export interface SetRow {
@@ -54,8 +53,7 @@ export interface Prefs {
     sets: number
     flare: boolean
     sprintsOn: boolean
-    sprintRounds: number
-    easyTarget: number
+    equipment: Record<Equipment, boolean>
     levels: Record<string, number>
     weights: Record<string, number>
     draft: Draft | null
@@ -71,8 +69,7 @@ export const DEFAULT_PREFS: Prefs = {
     sets: 2,
     flare: false,
     sprintsOn: false,
-    sprintRounds: 4,
-    easyTarget: 30,
+    equipment: { kb: false, bands: true, bar: false },
     levels: {},
     weights: {},
     draft: null,
@@ -106,6 +103,8 @@ export function niceDate(date: string) {
         day: 'numeric',
     })
 }
+
+export const isSaturday = (date: string) => parseDate(date).getDay() === 6
 
 /** Sessions logged since Monday. */
 export function weekCount(log: Session[], date: string) {
@@ -153,18 +152,50 @@ export function draftFor(state: State, date: string): Draft {
     return { ...saved, planned }
 }
 
-export function activeMoves(prefs: Prefs) {
-    return MOVES.filter(m => !(prefs.flare && m.id === 'squat'))
+/** Whether a move suits the kettlebell situation: see Move.kettlebell. */
+export function fitsEquipment(prefs: Prefs, move: Move) {
+    return (
+        move.kettlebell === undefined || move.kettlebell === prefs.equipment.kb
+    )
 }
+
+export function activeMoves(prefs: Prefs) {
+    return MOVES.filter(
+        m => fitsEquipment(prefs, m) && !(prefs.flare && m.id === 'squat')
+    )
+}
+
+const hasNeeds = (prefs: Prefs, move: Move, level: number) =>
+    move.levels[level].needs.every(e => prefs.equipment[e])
 
 /** Flare mode pins single-leg work to its easiest level. */
 export function levelLocked(prefs: Prefs, move: Move) {
     return prefs.flare && move.id === 'leg'
 }
 
-export function levelOf(prefs: Prefs, move: Move) {
+/**
+ * The level to do now: the chosen one, else the nearest easier one the
+ * equipment allows, else the nearest harder one.
+ */
+export function levelOf(prefs: Prefs, move: Move): number {
     if (levelLocked(prefs, move)) return 0
-    return Math.min(prefs.levels[move.id] ?? 0, move.levels.length - 1)
+    const chosen = Math.min(prefs.levels[move.id] ?? 0, move.levels.length - 1)
+    for (let i = chosen; i >= 0; i--) if (hasNeeds(prefs, move, i)) return i
+    return nextLevel(prefs, move, 1, chosen) ?? 0
+}
+
+/** The closest harder (1) or easier (-1) level the equipment allows. */
+export function nextLevel(
+    prefs: Prefs,
+    move: Move,
+    direction: 1 | -1,
+    from = levelOf(prefs, move)
+): number | null {
+    if (levelLocked(prefs, move)) return null
+    for (let i = from + direction; move.levels[i]; i += direction) {
+        if (hasNeeds(prefs, move, i)) return i
+    }
+    return null
 }
 
 /** The latest time a move was done, at one level or at any. */
@@ -206,48 +237,10 @@ export function readyToProgress({ prefs, log }: State, move: Move) {
     )
 }
 
-export interface Phase {
-    label: string
-    kind: 'easy' | 'hard'
-    seconds: number
-}
-
-export function phasesFor(type: 'intervals' | 'sprints', rounds: number) {
-    const [n, hard, easy, name] =
-        type === 'intervals'
-            ? [4, 240, 180, 'HARD']
-            : [rounds, 30, 150, 'ALL-OUT']
-    const phases: Phase[] = [
-        { label: 'Warm-up, easy', kind: 'easy', seconds: 600 },
-    ]
-    for (let i = 1; i <= n; i++) {
-        phases.push({
-            label: `${name} ${i} of ${n}`,
-            kind: 'hard',
-            seconds: hard,
-        })
-        if (i < n) {
-            phases.push({
-                label: `Easy ${i} of ${n - 1}`,
-                kind: 'easy',
-                seconds: easy,
-            })
-        }
-    }
-    phases.push({ label: 'Cool-down, easy', kind: 'easy', seconds: 300 })
-    return phases
-}
-
-export function minutesOf(prefs: Prefs, draft: Draft) {
-    if (draft.minutes !== null) return draft.minutes
-    if (draft.type !== 'intervals' && draft.type !== 'sprints') {
-        return prefs.easyTarget
-    }
-    const seconds = phasesFor(draft.type, prefs.sprintRounds).reduce(
-        (sum, p) => sum + p.seconds,
-        0
-    )
-    return Math.round(seconds / 60)
+export function minutesOf({ type, date, minutes }: Draft) {
+    if (minutes !== null) return minutes
+    if (type === 'intervals' || type === 'sprints') return 30
+    return isSaturday(date) ? 45 : 40
 }
 
 /** The session to log for a draft, or null if no set was ticked. */
@@ -267,14 +260,13 @@ export function sessionFrom(
                 .filter(r => r.done)
                 .map(r => r.v)
             if (!sets.length) return []
-            const w = move.levels[level].weighted && prefs.weights[move.id]
+            const w = isWeighted(move.levels[level]) && prefs.weights[move.id]
             return [{ id: move.id, level, sets, ...(w ? { w } : {}) }]
         })
         return session.items.length ? session : null
     }
-    session.minutes = minutesOf(prefs, draft)
+    session.minutes = minutesOf(draft)
     if (Number(draft.meters) > 0) session.meters = Number(draft.meters)
-    if (draft.type === 'sprints') session.rounds = prefs.sprintRounds
     return session
 }
 
@@ -295,7 +287,8 @@ export function parseBackup(text: string): State {
         seen[key] = (seen[key] ?? 0) + 1
         return { ...s, id: s.id ?? `${key}-${seen[key]}` }
     })
-    const from = raw.prefs ?? raw
+    // The mock called equipment `eq`.
+    const from = raw.prefs ?? { ...raw, equipment: raw.eq }
     const prefs: Prefs = { ...DEFAULT_PREFS }
     for (const key of Object.keys(prefs) as (keyof Prefs)[]) {
         if (key !== 'draft' && typeof from[key] === typeof prefs[key]) {

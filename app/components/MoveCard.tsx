@@ -1,13 +1,13 @@
 import { RiCheckLine } from '@remixicon/react'
-import { useState } from 'react'
-import { Chips, Dim, NumberField, Stepper, Tap } from '~/components/kit'
-import { startRest } from '~/lib/clock'
-import type { Move } from '~/lib/moves'
+import FormSheet from '~/components/FormSheet'
+import { Dim, NumberField, Stepper, Tap } from '~/components/kit'
+import { startRest } from '~/lib/rest'
+import { isWeighted, type Move } from '~/lib/moves'
 import { updateDraft, updatePrefs, useStore } from '~/lib/store'
 import {
     lastDone,
-    levelLocked,
     levelOf,
+    nextLevel,
     niceDate,
     readyToProgress,
     rowsFor,
@@ -24,16 +24,19 @@ export default function MoveCard({
 }) {
     const state = useStore()
     const { prefs, log } = state
-    const [open, setOpen] = useState(false)
 
     const index = levelOf(prefs, move)
     const level = move.levels[index]
-    const next = move.levels[index + 1]
+    const weighted = isWeighted(level)
+    const easier = nextLevel(prefs, move, -1)
+    const harder = nextLevel(prefs, move, 1)
     const last = lastDone(log, move.id, index)
     const rows = rowsFor(state, draft, move)
 
-    const setLevel = (value: number) =>
+    function setLevel(value: number | null) {
+        if (value === null) return
         updatePrefs({ levels: { ...prefs.levels, [move.id]: value } })
+    }
 
     const setRow = (i: number, patch: Partial<SetRow>) =>
         updateDraft(d => ({
@@ -65,9 +68,25 @@ export default function MoveCard({
                     </div>
                     <h3 className="text-base font-semibold">{level.name}</h3>
                 </div>
-                <Tap aria-expanded={open} onClick={() => setOpen(!open)}>
-                    {open ? 'Less' : 'More'}
-                </Tap>
+                <FormSheet form={level.form} title={level.name}>
+                    <Dim className="mt-4">
+                        {move.label} · level {index + 1} of {move.levels.length}
+                    </Dim>
+                    <div className="grid grid-cols-2 gap-2">
+                        <Tap
+                            disabled={easier === null}
+                            onClick={() => setLevel(easier)}
+                        >
+                            Easier level
+                        </Tap>
+                        <Tap
+                            disabled={harder === null}
+                            onClick={() => setLevel(harder)}
+                        >
+                            Harder level
+                        </Tap>
+                    </div>
+                </FormSheet>
             </div>
             <Dim>
                 Target: {prefs.sets} × {level.min}–{level.max} {level.unit}
@@ -78,44 +97,25 @@ export default function MoveCard({
             {readyToProgress(state, move) && (
                 <div className="my-3 border-l-2 border-neon-2 bg-neon-2/10 p-3 text-sm">
                     You hit {level.max} on every set last time.{' '}
-                    {next ? (
+                    {harder !== null ? (
                         <>
-                            Move up to <b>{next.name}</b>.
+                            Move up to <b>{move.levels[harder].name}</b>.
                             <Tap
                                 on
                                 className="mt-2 flex"
-                                onClick={() => setLevel(index + 1)}
+                                onClick={() => setLevel(harder)}
                             >
                                 Move up
                             </Tap>
                         </>
-                    ) : level.weighted ? (
+                    ) : weighted ? (
                         `Use a heavier kettlebell and restart at ${level.min}.`
                     ) : (
                         'Add a set, or slow each rep down.'
                     )}
                 </div>
             )}
-            {open && (
-                <>
-                    <Dim>{move.cue}</Dim>
-                    {!levelLocked(prefs, move) && (
-                        <Chips>
-                            {index > 0 && (
-                                <Tap onClick={() => setLevel(index - 1)}>
-                                    Easier level
-                                </Tap>
-                            )}
-                            {next && (
-                                <Tap onClick={() => setLevel(index + 1)}>
-                                    Harder level
-                                </Tap>
-                            )}
-                        </Chips>
-                    )}
-                </>
-            )}
-            {level.weighted && (
+            {weighted && (
                 <NumberField
                     label="Kettlebell kg"
                     inputMode="decimal"

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { toast } from 'sonner'
 import { Card, Chips, Dim, Tap } from '~/components/kit'
+import { EQUIPMENT, type Equipment } from '~/lib/moves'
 import { signOut, updatePrefs, useStore } from '~/lib/store'
 
 const WEEK = [
@@ -13,11 +14,36 @@ const WEEK = [
     ['Sun', 'Off'],
 ]
 
-export default function Rules() {
+export default function Settings() {
     const { prefs } = useStore()
     return (
         <>
-            <h1 className="text-2xl font-semibold">Rules</h1>
+            <h1 className="text-2xl font-semibold">Settings</h1>
+            <Card title="My equipment">
+                <Chips>
+                    {(Object.keys(EQUIPMENT) as Equipment[]).map(key => (
+                        <Tap
+                            key={key}
+                            on={prefs.equipment[key]}
+                            onClick={() =>
+                                updatePrefs({
+                                    equipment: {
+                                        ...prefs.equipment,
+                                        [key]: !prefs.equipment[key],
+                                    },
+                                })
+                            }
+                        >
+                            {prefs.equipment[key] && '✓ '}
+                            {EQUIPMENT[key]}
+                        </Tap>
+                    ))}
+                </Chips>
+                <Dim>
+                    Tap what you have. Sessions switch to the matching exercises
+                    automatically, and each movement keeps its own progress.
+                </Dim>
+            </Card>
             <Card title="Sets per movement">
                 <Chips>
                     <Tap
@@ -80,7 +106,6 @@ export default function Rules() {
                     <li>Change one thing at a time.</li>
                     <li>
                         Sprints replace every other interval day from week 5.
-                        Start at 4 rounds.
                     </li>
                 </List>
             </Card>

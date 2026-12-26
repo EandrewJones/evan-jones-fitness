@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { advance, type Timer } from './clock'
+import { limbs, poseAt, type Form } from './figure'
+import { FORMS } from './forms'
 import { MOVES } from './moves'
 import {
     DEFAULT_PREFS,
     draftFor,
+    activeMoves,
+    levelOf,
     minutesOf,
+    nextLevel,
     parseBackup,
-    phasesFor,
     readyToProgress,
     rowsFor,
     scheduledType,
@@ -84,37 +87,66 @@ describe('draft', () => {
         )
     })
 
-    it('defaults the logged minutes to the timer length', () => {
+    it('defaults the logged minutes by type and day', () => {
         const draft = draftFor(state(), TUE)
-        expect(minutesOf(DEFAULT_PREFS, draft)).toBe(40)
-        expect(minutesOf(DEFAULT_PREFS, { ...draft, type: 'sprints' })).toBe(25)
+        expect(minutesOf(draft)).toBe(30)
+        expect(minutesOf({ ...draft, type: 'easy' })).toBe(40)
+        expect(minutesOf(draftFor(state(), '2026-12-26'))).toBe(45)
+        expect(minutesOf({ ...draft, minutes: 20 })).toBe(20)
     })
 })
 
-it('catches a timer up after the phone slept', () => {
-    const timer: Timer = {
-        kind: 'intervals',
-        status: 'running',
-        phases: phasesFor('intervals', 4),
-        index: 0,
-        at: 600_000,
-        held: 0,
-        targetMs: 0,
-        beeped: false,
+describe('equipment', () => {
+    const move = (id: string) => MOVES.find(m => m.id === id)!
+    const own = (kb: boolean, bands: boolean, bar: boolean, levels = {}) => ({
+        ...DEFAULT_PREFS,
+        levels,
+        equipment: { kb, bands, bar },
+    })
+
+    it('swaps the hinge to match the kettlebell', () => {
+        const ids = (kb: boolean) =>
+            activeMoves(own(kb, true, false)).map(m => m.id)
+        expect(ids(true)).toContain('hinge')
+        expect(ids(true)).not.toContain('hinge_nk')
+        expect(ids(false)).toContain('hinge_nk')
+        expect(ids(false)).not.toContain('hinge')
+    })
+
+    it('falls back to the nearest level the equipment allows', () => {
+        const pull = move('pull')
+        expect(levelOf(own(false, true, false, { pull: 3 }), pull)).toBe(0)
+        expect(levelOf(own(false, false, true), pull)).toBe(3)
+        // Skips the kettlebell row.
+        expect(nextLevel(own(false, true, true), pull, 1)).toBe(2)
+        expect(nextLevel(own(false, true, false), pull, 1)).toBeNull()
+        expect(nextLevel(own(true, true, true), pull, -1)).toBeNull()
+    })
+})
+
+it('draws every form without a broken joint', () => {
+    for (const form of Object.values<Form>(FORMS)) {
+        for (let ms = 0; ms < 9000; ms += 100) {
+            const body = limbs(form, poseAt(form, ms))
+            expect(Object.values(body).flat(2)).not.toContain(NaN)
+        }
     }
-    expect(advance(timer, 850_000)).toMatchObject({ index: 2, at: 1_020_000 })
-    expect(advance(timer, 9e9).status).toBe('done')
 })
 
 it("imports the mock's export with stable ids", () => {
     const { id: _, ...entry } = strength([8])
     const text = JSON.stringify({
         sets: 3,
+        eq: { kb: true, bands: true, bar: false },
         levels: { push: 1 },
         log: [entry, entry],
     })
     const backup = parseBackup(text)
-    expect(backup.prefs).toMatchObject({ sets: 3, levels: { push: 1 } })
+    expect(backup.prefs).toMatchObject({
+        sets: 3,
+        equipment: { kb: true },
+        levels: { push: 1 },
+    })
     expect(backup.log.map(s => s.id)).toEqual([
         `${MON}-strength-1`,
         `${MON}-strength-2`,

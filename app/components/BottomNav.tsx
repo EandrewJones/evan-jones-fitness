@@ -1,11 +1,11 @@
-import { RiBookOpenLine, RiLineChartLine, RiRunLine } from '@remixicon/react'
+import { RiLineChartLine, RiRunLine, RiSettings3Line } from '@remixicon/react'
 import { NavLink } from 'react-router'
 import { cn } from '~/lib/utils'
 
 const TABS = [
     { to: '/', title: 'Today', icon: RiRunLine },
     { to: '/progress', title: 'Progress', icon: RiLineChartLine },
-    { to: '/rules', title: 'Rules', icon: RiBookOpenLine },
+    { to: '/settings', title: 'Settings', icon: RiSettings3Line },
 ]
 
 // Same lit-tab look as the bottom bar on evanjones.dev.
