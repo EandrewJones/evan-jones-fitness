@@ -157,7 +157,8 @@ export async function sendPush(
             'Content-Type': 'application/octet-stream',
             // A reminder is no use hours later.
             TTL: String(3 * 60 * 60),
-            Urgency: 'normal',
+            // Wakes a sleeping Android phone instead of waiting for it.
+            Urgency: 'high',
         },
         body: await encrypt(JSON.stringify(payload), subscription),
     })

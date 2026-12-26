@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
-import { Card, Dim, Tap } from '~/components/kit'
+import { Fold, Dim, Tap } from '~/components/kit'
 import { api } from '~/lib/store'
 
 const FIELD =
@@ -32,7 +32,7 @@ export default function People() {
     }
 
     return (
-        <Card title="People">
+        <Fold title="People" hint={names.join(', ')}>
             <Dim className="mt-0 mb-3">
                 {names.length > 0 && `Also here: ${names.join(', ')}. `}
                 Everyone has their own plan, log and reminders. To change a
@@ -72,6 +72,6 @@ export default function People() {
                     Add person
                 </Tap>
             </form>
-        </Card>
+        </Fold>
     )
 }

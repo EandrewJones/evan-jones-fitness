@@ -1,4 +1,5 @@
 // Small pieces shared by the pages, sized for thumbs.
+import { RiArrowDownSLine } from '@remixicon/react'
 import type { ComponentProps, ReactNode } from 'react'
 import { Button } from '~/components/ui/button'
 import { cn } from '~/lib/utils'
@@ -62,6 +63,30 @@ export function Card({
             {title && <Heading>{title}</Heading>}
             {children}
         </section>
+    )
+}
+
+/** A card that opens on tap. `hint` says what's set without opening it. */
+export function Fold({
+    title,
+    hint,
+    children,
+}: {
+    title: string
+    hint?: string
+    children: ReactNode
+}) {
+    return (
+        <details className="group my-2 border bg-card">
+            <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-4 py-2 active:bg-muted [&::-webkit-details-marker]:hidden">
+                <h2 className="font-semibold">{title}</h2>
+                <span className="min-w-0 flex-1 truncate text-right text-sm text-muted-foreground">
+                    {hint}
+                </span>
+                <RiArrowDownSLine className="size-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+            </summary>
+            <div className="border-t p-4">{children}</div>
+        </details>
     )
 }
 

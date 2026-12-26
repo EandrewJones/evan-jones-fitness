@@ -69,7 +69,9 @@ async function show({ title, body, url, kind, keep }) {
         body,
         tag: kind,
         renotify: true,
-        icon: '/apple-touch-icon.png',
+        icon: '/icon-192.png',
+        // Android's status bar uses only its outline.
+        badge: '/badge-96.png',
         data: { url },
     })
     await badge?.catch(() => {})

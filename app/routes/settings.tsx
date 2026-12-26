@@ -1,6 +1,6 @@
 import { useRef, type ReactNode } from 'react'
 import { toast } from 'sonner'
-import { Card, Chips, Choice, Dim, Switch, Tap } from '~/components/kit'
+import { Fold, Chips, Choice, Dim, Switch, Tap } from '~/components/kit'
 import Notifications from '~/components/Notifications'
 import People from '~/components/People'
 import WeekPlan from '~/components/WeekPlan'
@@ -21,7 +21,15 @@ export default function Settings() {
         <>
             <h1 className="text-2xl font-semibold">Settings</h1>
             <Dim>Signed in as {user}</Dim>
-            <Card title="My equipment">
+            <Fold
+                title="My equipment"
+                hint={
+                    (Object.keys(EQUIPMENT) as Equipment[])
+                        .filter(key => prefs.equipment[key])
+                        .map(key => EQUIPMENT[key])
+                        .join(', ') || 'None'
+                }
+            >
                 <Chips>
                     {(Object.keys(EQUIPMENT) as Equipment[]).map(key => (
                         <Tap
@@ -45,10 +53,13 @@ export default function Settings() {
                     Tap what you have. Sessions switch to the matching exercises
                     automatically, and each movement keeps its own progress.
                 </Dim>
-            </Card>
+            </Fold>
             <WeekPlan />
             <Notifications />
-            <Card title="Training">
+            <Fold
+                title="Training"
+                hint={`${prefs.sets} sets, ${prefs.rest} s rest`}
+            >
                 <Setting label="Sets per exercise">
                     <Choice
                         label="Sets per exercise"
@@ -94,8 +105,8 @@ export default function Settings() {
                     checked={prefs.sprintsOn}
                     onChange={sprintsOn => updatePrefs({ sprintsOn })}
                 />
-            </Card>
-            <Card title="Progression">
+            </Fold>
+            <Fold title="Progression">
                 <List>
                     <li>Stop each set with 1–3 good reps left.</li>
                     <li>Add reps until every set hits the top of the range.</li>
@@ -108,8 +119,11 @@ export default function Settings() {
                         Sprints replace every other interval day from week 5.
                     </li>
                 </List>
-            </Card>
-            <Card title="Knee">
+            </Fold>
+            <Fold
+                title="Knee"
+                hint={prefs.flare ? 'Flare-up' : prefs.knee ? 'On' : 'Off'}
+            >
                 <Switch
                     label="Train around a sore knee"
                     note="Asks how it feels after each session and eases off when it complains."
@@ -150,7 +164,7 @@ export default function Settings() {
                         </List>
                     </>
                 )}
-            </Card>
+            </Fold>
             {owner && <People />}
             <Backup />
             <SignOut />
@@ -224,7 +238,7 @@ function Backup() {
     }
 
     return (
-        <Card title="Backup">
+        <Fold title="Backup">
             <Dim className="mt-0 mb-3">
                 Your log is saved to your account. Import adds sessions from a
                 file and replaces your settings.
@@ -244,6 +258,6 @@ function Backup() {
                     }}
                 />
             </Chips>
-        </Card>
+        </Fold>
     )
 }

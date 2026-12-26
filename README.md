@@ -13,11 +13,12 @@ pnpm typecheck && pnpm lint && pnpm test
 
 ## Deploy
 
-```sh
-pnpm run deploy    # build, migrate D1, deploy (`pnpm deploy` is a different, built-in command)
-```
+Open a pull request. GitHub Actions (`.github/workflows/ci.yml`) checks it, and merging to `main` migrates D1 and deploys. That needs two repository secrets:
 
-Needs `wrangler login` and two Worker secrets: `PASSWORD`, and `VAPID_KEY`, a private P-256 JWK that signs push notifications (replacing it means turning notifications on again on each device). The owner (`OWNER` in `worker/auth.ts`) signs in with `PASSWORD` and adds other people under Settings. To change it, which signs everyone out and means setting the others' passphrases again: `pnpm exec wrangler secret put PASSWORD`. Use long random ones; login attempts are not rate limited.
+- `CLOUDFLARE_API_TOKEN`: from Cloudflare's "Edit Cloudflare Workers" template, plus Account > D1 > Edit.
+- `CLOUDFLARE_ACCOUNT_ID`
+
+The Worker itself needs two secrets: `PASSWORD`, and `VAPID_KEY`, a private P-256 JWK that signs push notifications (replacing it means turning notifications on again on each device). The owner (`OWNER` in `worker/auth.ts`) signs in with `PASSWORD` and adds other people under Settings. To change it, which signs everyone out and means setting the others' passphrases again: `pnpm exec wrangler secret put PASSWORD`. Use long random ones; login attempts are not rate limited.
 
 ## Why the reminders say what they say
 

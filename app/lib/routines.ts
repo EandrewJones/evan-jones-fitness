@@ -27,7 +27,7 @@ export const VARIETY: Routine[] = [
         note: 'Strong hips take load off the knee.',
         picks: {
             hinge: ['thrust'],
-            leg: ['latwalk', 'sideraise'],
+            leg: ['latwalk', 'sideraise', 'adductor'],
             core: ['birddog', 'deadbug'],
         },
     },
@@ -37,7 +37,7 @@ export const VARIETY: Routine[] = [
         note: 'Undo the desk: press overhead, pull wide, stand taller.',
         picks: {
             push: ['press', 'pike'],
-            pull: ['pullapart', 'proney', 'pulldown'],
+            pull: ['pullapart', 'proney', 'pulldown', 'cuff'],
             core: ['climber', 'deadbug'],
         },
     },
@@ -72,6 +72,16 @@ export const VARIETY: Routine[] = [
             hinge: ['thrust', 'hinge_nk'],
             leg: ['calf', 'stepup', 'sideraise'],
             core: ['birddog', 'plank'],
+        },
+    },
+    {
+        id: 'small',
+        name: 'Small muscles',
+        note: 'Inner thighs, shins, rotator cuff and grip: what the big lifts miss.',
+        picks: {
+            pull: ['cuff'],
+            leg: ['adductor', 'tibialis', 'copenhagen'],
+            core: ['grip', 'carry'],
         },
     },
 ]

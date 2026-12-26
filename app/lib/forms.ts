@@ -986,6 +986,188 @@ export const FORMS = {
             'Slow means 2 seconds a knee. Fast means as quick as you can go with quiet feet and still hips.',
         ],
     },
+    innerraise: {
+        foot: [4, -8],
+        frames: [
+            {
+                hip: [100, 134],
+                torso: 180,
+                ankle: [168, 142],
+                farKnee: [118, 106],
+                farAnkle: [128, 142],
+                hand: [84, 145],
+            },
+            {
+                hip: [100, 134],
+                torso: 180,
+                ankle: [164, 116],
+                farKnee: [118, 106],
+                farAnkle: [128, 142],
+                hand: [84, 145],
+            },
+        ],
+        elbowBend: -1,
+        cues: [
+            'Lie on your side, top foot planted in front. Lift the bottom leg, knee straight.',
+            'Small range, no swinging. Pause at the top for a second.',
+            'Keep the hips stacked; do not roll back.',
+        ],
+    },
+    copenhagen: {
+        scenery: [['r', 32, 112, 40, 34]],
+        foot: [-2, -9],
+        frames: [
+            {
+                hip: [105, 134],
+                torso: -17,
+                knee: [74, 108],
+                ankle: [40, 107],
+                farKnee: [82, 142],
+                farAnkle: [104, 145],
+                elbow: [146, 144],
+                hand: [169, 144],
+            },
+            {
+                hip: [103, 114],
+                torso: 9,
+                knee: [70, 107],
+                ankle: [36, 107],
+                farKnee: [78, 128],
+                farAnkle: [92, 142],
+                elbow: [146, 144],
+                hand: [169, 144],
+            },
+        ],
+        cues: [
+            'Side plank with the inside of the top knee on a bench. Press down through it and lift the hips.',
+            'Bench under the knee and thigh, never only the foot; that is far harder on the knee.',
+            'Start with 10 seconds. Stop if the inside of the knee or the groin hurts.',
+        ],
+    },
+    tibraise: {
+        scenery: [['l', 72, 20, 72, 148]],
+        frames: [
+            {
+                hip: [82, 80],
+                torso: -92,
+                ankle: [112, 141],
+                hand: [84, 84],
+                foot: [12, 5],
+            },
+            {
+                hip: [82, 80],
+                torso: -92,
+                ankle: [112, 141],
+                hand: [84, 84],
+                foot: [10, -8],
+            },
+        ],
+        cues: [
+            'Lean your back on a wall, heels a foot-length or two in front, knees straight.',
+            'Pull the toes up toward the shins as high as they go, then lower slowly.',
+            'Too hard: move the heels closer to the wall.',
+        ],
+    },
+    cuffside: {
+        foot: [4, -8],
+        frames: [
+            {
+                hip: [104, 136],
+                torso: 180,
+                ankle: [171, 141],
+                elbow: [82, 127],
+                hand: [97, 144],
+            },
+            {
+                hip: [104, 136],
+                torso: 180,
+                ankle: [171, 141],
+                elbow: [82, 127],
+                hand: [84, 104],
+            },
+        ],
+        cues: [
+            'Lie on your side, top elbow bent 90 degrees and resting on your ribs, a rolled towel under it.',
+            'Turn the forearm up toward the ceiling without the elbow leaving the ribs. Lower slowly.',
+            'Light is right: this muscle is small. No pinching in the shoulder.',
+        ],
+    },
+    cuffband: {
+        props: [['band', 184, 57]],
+        frames: [
+            {
+                hip: [94, 78],
+                torso: -90,
+                ankle: [98, 145],
+                elbow: [96, 57],
+                hand: [119, 58],
+            },
+            {
+                hip: [94, 78],
+                torso: -90,
+                ankle: [98, 145],
+                elbow: [96, 57],
+                hand: [104, 60],
+            },
+        ],
+        cues: [
+            'Stand side-on to the anchor, band in the far hand, elbow bent 90 degrees at your side.',
+            'Turn the forearm outward, away from the anchor. The elbow stays put.',
+            'Come back slowly. Use a light band.',
+        ],
+    },
+    towel: {
+        props: [['chain', 138, 74]],
+        frames: [
+            { hip: [98, 78], torso: -90, ankle: [100, 145], hand: [126, 60] },
+            { hip: [98, 78], torso: -90, ankle: [100, 145], hand: [125, 57] },
+        ],
+        cues: [
+            'Roll up a small towel and squeeze it as hard as you can, thumb wrapped around.',
+            'Keep the wrist straight and keep breathing.',
+        ],
+    },
+    kbhold: {
+        props: ['kb'],
+        frames: [
+            { hip: [98, 78], torso: -89, ankle: [100, 145], hand: [104, 80] },
+            { hip: [98, 78], torso: -91, ankle: [100, 145], hand: [103, 79] },
+        ],
+        cues: [
+            'Stand tall with the bell at your side and do not let the fingers open.',
+            'Shoulders level; do not lean toward the bell. Put it down before you drop it.',
+        ],
+    },
+    hang: {
+        noGround: true,
+        scenery: [['l', 56, 8, 144, 8]],
+        farKneeBend: 1,
+        farElbowBend: -1,
+        foot: [0, 0],
+        frames: [
+            {
+                hip: [100, 97],
+                torso: -90,
+                ankle: [104, 159],
+                farAnkle: [96, 159],
+                hand: [116, 8],
+                farHand: [84, 8],
+            },
+            {
+                hip: [100, 94],
+                torso: -90,
+                ankle: [104, 156],
+                farAnkle: [96, 156],
+                hand: [116, 8],
+                farHand: [84, 8],
+            },
+        ],
+        cues: [
+            'Hang with thumbs around the bar. Pull the shoulders slightly down, away from the ears.',
+            'Toes on a chair take some weight if it is too hard.',
+            'Step down before the grip gives out.',
+        ],
+    },
 } satisfies Record<string, Form>
 
 export type FormId = keyof typeof FORMS

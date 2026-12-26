@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { limbs, poseAt, type Form } from './figure'
 import { FORMS } from './forms'
-import { findMove, MOVES } from './moves'
+import { findMove, MOVES, MUSCLES } from './moves'
 import { bedtime, toTime } from './mornings'
 import { dueNudges, missedBefore, sampleNudges } from './nudges'
-import { ROUTINES } from './routines'
+import { ROUTINES, VARIETY } from './routines'
 import { recordsIn, weekStreak } from './stats'
 import {
     blockedBy,
@@ -287,14 +287,33 @@ describe('a personal week', () => {
     it('keeps the first strength day fixed and rotates the rest', () => {
         const days = [0, 7, 14].map(n => addDays(MON, n))
         expect(days.map(d => name({}, d))).toEqual(days.map(() => 'foundation'))
-        const wednesdays = [0, 7, 14, 21, 28].map(n => addDays(MON, n + 2))
-        expect(new Set(wednesdays.map(d => name({}, d))).size).toBe(5)
+        // Every themed routine comes round within three weeks.
+        const varied = [0, 7, 14].flatMap(n => [
+            addDays(MON, n + 2),
+            addDays(MON, n + 4),
+        ])
+        expect(new Set(varied.map(d => name({}, d)))).toEqual(
+            new Set(VARIETY.map(r => r.id))
+        )
     })
 
     it('honours a routine chosen for a day, then starts from the next', () => {
         expect(name({ week }, MON)).toBe('hips')
         expect(name({ week }, addDays(MON, 7))).toBe('hips')
         expect(name({ week }, addDays(MON, 2))).toBe('foundation')
+    })
+})
+
+describe('the library', () => {
+    it('trains every muscle, with at least one move that needs nothing', () => {
+        for (const muscle of MUSCLES) {
+            const free = MOVES.filter(
+                m =>
+                    m.muscles[0] === muscle &&
+                    m.levels.some(l => !l.needs.length)
+            )
+            expect(free, muscle).not.toEqual([])
+        }
     })
 })
 
