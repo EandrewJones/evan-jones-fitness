@@ -1,3 +1,4 @@
+// The exercise library.
 import type { FormId } from './forms'
 
 export const EQUIPMENT = {
@@ -6,6 +7,30 @@ export const EQUIPMENT = {
     bar: 'Pull-up bar',
 }
 export type Equipment = keyof typeof EQUIPMENT
+
+export const MUSCLES = [
+    'Quads',
+    'Glutes',
+    'Hamstrings',
+    'Calves',
+    'Chest',
+    'Shoulders',
+    'Back',
+    'Arms',
+    'Core',
+] as const
+export type Muscle = (typeof MUSCLES)[number]
+
+/** The places in a workout; paired slots alternate. */
+export const SLOTS = [
+    { id: 'squat', pair: 1 },
+    { id: 'push', pair: 1 },
+    { id: 'hinge', pair: 2 },
+    { id: 'pull', pair: 2 },
+    { id: 'leg', pair: 3 },
+    { id: 'core', pair: 3 },
+] as const
+export type Slot = (typeof SLOTS)[number]['id']
 
 export interface Level {
     name: string
@@ -16,15 +41,19 @@ export interface Level {
     max: number
     unit: 'reps' | 'sec'
     /** How much − and + change a set by. */
-    step?: number
+    step: number
 }
 
 export interface Move {
     id: string
-    pair: 1 | 2 | 3
+    slot: Slot
     label: string
-    /** Shown only with a kettlebell (true) or only without one (false). */
-    kettlebell?: boolean
+    /** The first muscle does most of the work. */
+    muscles: Muscle[]
+    /** Bends or presses on the knee under load: left out in flare mode. */
+    loadsKnee?: boolean
+    /** Offered only once another move is at this level. */
+    after?: { move: string; level: number }
     levels: Level[]
 }
 
@@ -36,6 +65,7 @@ const reps = (name: string, form: FormId, options: Options = {}): Level => ({
     min: 8,
     max: 12,
     unit: 'reps',
+    step: 1,
     needs: [],
     ...options,
 })
@@ -50,12 +80,16 @@ const hold = (
 const KB: Options = { needs: ['kb'] }
 const BANDS: Options = { needs: ['bands'] }
 
-// Sessions store a move's id and level index: append levels, don't reorder.
+// The first doable move of each slot is its main one, done on foundation days;
+// the rest come from routines and swaps. Each keeps its own progress. Sessions
+// store a move's id and level index: append levels, don't reorder them.
 export const MOVES: Move[] = [
     {
         id: 'squat',
-        pair: 1,
+        slot: 'squat',
         label: 'Squat',
+        muscles: ['Quads', 'Glutes'],
+        loadsKnee: true,
         levels: [
             reps('Box squat, high box, bodyweight', 'boxsq'),
             reps('Box squat, high box, holding kettlebell', 'gobbox', KB),
@@ -64,9 +98,39 @@ export const MOVES: Move[] = [
         ],
     },
     {
+        id: 'tempo',
+        slot: 'squat',
+        label: 'Tempo squat',
+        muscles: ['Quads', 'Glutes'],
+        loadsKnee: true,
+        levels: [
+            reps('Slow box squat, 4 seconds down', 'boxsq', {
+                min: 6,
+                max: 10,
+            }),
+            reps('Slow box squat with kettlebell, 4 seconds down', 'gobbox', {
+                ...KB,
+                min: 6,
+                max: 10,
+            }),
+        ],
+    },
+    {
+        id: 'wallsit',
+        slot: 'squat',
+        label: 'Wall sit',
+        muscles: ['Quads'],
+        loadsKnee: true,
+        levels: [
+            hold('Wall sit, high', 'wallsit', 20, 45),
+            hold('Wall sit, thighs near parallel', 'wallsit', 20, 45),
+        ],
+    },
+    {
         id: 'push',
-        pair: 1,
+        slot: 'push',
         label: 'Push',
+        muscles: ['Chest', 'Arms', 'Shoulders'],
         levels: [
             reps('Incline push-up (hands on bench or step)', 'pushinc'),
             reps('Push-up (floor)', 'push'),
@@ -79,10 +143,55 @@ export const MOVES: Move[] = [
         ],
     },
     {
+        id: 'closepush',
+        slot: 'push',
+        label: 'Close-grip push-up',
+        muscles: ['Arms', 'Chest'],
+        levels: [
+            reps('Close-grip incline push-up', 'pushinc', { min: 6 }),
+            reps('Close-grip push-up (floor)', 'push', { min: 6 }),
+        ],
+    },
+    {
+        id: 'pike',
+        slot: 'push',
+        label: 'Pike push-up',
+        muscles: ['Shoulders', 'Arms'],
+        after: { move: 'push', level: 1 },
+        levels: [reps('Pike push-up', 'pike', { min: 5, max: 10 })],
+    },
+    {
+        id: 'bandpress',
+        slot: 'push',
+        label: 'Chest press',
+        muscles: ['Chest', 'Shoulders', 'Arms'],
+        levels: [
+            reps('Standing band chest press', 'bandpress', {
+                ...BANDS,
+                min: 10,
+                max: 15,
+            }),
+        ],
+    },
+    {
+        id: 'press',
+        slot: 'push',
+        label: 'Overhead press',
+        muscles: ['Shoulders', 'Arms'],
+        levels: [
+            reps('Seated band overhead press', 'seatpressband', BANDS),
+            reps('Seated kettlebell press (per side)', 'seatpresskb', {
+                ...KB,
+                min: 5,
+                max: 8,
+            }),
+        ],
+    },
+    {
         id: 'hinge',
-        pair: 2,
+        slot: 'hinge',
         label: 'Hinge',
-        kettlebell: true,
+        muscles: ['Hamstrings', 'Glutes', 'Back'],
         levels: [
             reps('Kettlebell deadlift', 'kbdl', KB),
             reps('Kettlebell swing', 'swing', { ...KB, min: 10, max: 15 }),
@@ -90,9 +199,9 @@ export const MOVES: Move[] = [
     },
     {
         id: 'hinge_nk',
-        pair: 2,
+        slot: 'hinge',
         label: 'Hinge (no kettlebell)',
-        kettlebell: false,
+        muscles: ['Hamstrings', 'Glutes', 'Back'],
         levels: [
             reps('Band deadlift (stand on the band)', 'banddl', {
                 ...BANDS,
@@ -106,9 +215,23 @@ export const MOVES: Move[] = [
         ],
     },
     {
+        id: 'thrust',
+        slot: 'hinge',
+        label: 'Hip thrust',
+        muscles: ['Glutes', 'Hamstrings'],
+        levels: [
+            reps('Hip thrust, shoulders on bench', 'thrust', {
+                min: 10,
+                max: 15,
+            }),
+            reps('Hip thrust with kettlebell', 'thrustkb', KB),
+        ],
+    },
+    {
         id: 'pull',
-        pair: 2,
+        slot: 'pull',
         label: 'Pull',
+        muscles: ['Back', 'Arms'],
         levels: [
             reps('Band row', 'bandrow', BANDS),
             reps('One-arm kettlebell row (per side)', 'kbrow', KB),
@@ -121,9 +244,39 @@ export const MOVES: Move[] = [
         ],
     },
     {
+        id: 'pulldown',
+        slot: 'pull',
+        label: 'Pulldown',
+        muscles: ['Back', 'Arms'],
+        levels: [
+            reps('Band pulldown', 'pulldown', { ...BANDS, min: 10, max: 15 }),
+        ],
+    },
+    {
+        id: 'pullapart',
+        slot: 'pull',
+        label: 'Pull-apart',
+        muscles: ['Shoulders', 'Back'],
+        levels: [
+            reps('Band pull-apart', 'pullapart', {
+                ...BANDS,
+                min: 12,
+                max: 20,
+            }),
+        ],
+    },
+    {
+        id: 'proney',
+        slot: 'pull',
+        label: 'Y raise',
+        muscles: ['Back', 'Shoulders'],
+        levels: [reps('Face-down Y raise', 'proney')],
+    },
+    {
         id: 'leg',
-        pair: 3,
+        slot: 'leg',
         label: 'Single leg',
+        muscles: ['Glutes', 'Quads', 'Hamstrings'],
         levels: [
             reps('Single-leg glute bridge (per side)', 'slbridge'),
             reps('Shallow reverse lunge (per side)', 'lungesh'),
@@ -132,14 +285,86 @@ export const MOVES: Move[] = [
         ],
     },
     {
+        id: 'latwalk',
+        slot: 'leg',
+        label: 'Lateral walk',
+        muscles: ['Glutes'],
+        levels: [
+            reps('Banded lateral walk (per side)', 'latstep', {
+                ...BANDS,
+                min: 10,
+                max: 15,
+            }),
+        ],
+    },
+    {
+        id: 'sideraise',
+        slot: 'leg',
+        label: 'Side leg raise',
+        muscles: ['Glutes'],
+        levels: [
+            reps('Side-lying leg raise (per side)', 'sideraise', {
+                min: 10,
+                max: 15,
+            }),
+        ],
+    },
+    {
+        id: 'calf',
+        slot: 'leg',
+        label: 'Calf raise',
+        muscles: ['Calves'],
+        levels: [
+            reps('Calf raise, both legs', 'calf', { min: 12, max: 20 }),
+            reps('Single-leg calf raise (per side)', 'calf', { max: 15 }),
+        ],
+    },
+    {
+        id: 'stepup',
+        slot: 'leg',
+        label: 'Step-up',
+        muscles: ['Quads', 'Glutes'],
+        loadsKnee: true,
+        after: { move: 'leg', level: 1 },
+        levels: [reps('Low step-up (per side)', 'stepup')],
+    },
+    {
         id: 'core',
-        pair: 3,
+        slot: 'core',
         label: 'Core',
+        muscles: ['Core'],
         levels: [
             hold('Side plank (per side)', 'sideplank', 20, 40),
             hold('Suitcase carry (per side)', 'carry', 30, 60, ['kb']),
         ],
     },
+    {
+        id: 'plank',
+        slot: 'core',
+        label: 'Plank',
+        muscles: ['Core', 'Shoulders'],
+        levels: [hold('Forearm plank', 'plank', 20, 60)],
+    },
+    {
+        id: 'deadbug',
+        slot: 'core',
+        label: 'Dead bug',
+        muscles: ['Core'],
+        levels: [reps('Dead bug (per side)', 'deadbug', { min: 6, max: 10 })],
+    },
+    {
+        id: 'birddog',
+        slot: 'core',
+        label: 'Bird dog',
+        muscles: ['Core', 'Glutes', 'Back'],
+        loadsKnee: true,
+        levels: [reps('Bird dog (per side)', 'birddog', { min: 6, max: 10 })],
+    },
 ]
 
+export const findMove = (id: string) => MOVES.find(m => m.id === id)
 export const isWeighted = (level: Level) => level.needs.includes('kb')
+export const isPerSide = (level: Level) => level.name.includes('(per side)')
+/** The name without its notes, for tight spaces and speech. */
+export const shortName = (level: Level) =>
+    level.name.replace(/ \(.*\)$/, '').replace(/, .*$/, '')

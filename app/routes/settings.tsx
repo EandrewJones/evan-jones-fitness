@@ -1,8 +1,16 @@
-import type { ReactNode } from 'react'
+import { useRef, type ReactNode } from 'react'
 import { toast } from 'sonner'
-import { Card, Chips, Dim, Tap } from '~/components/kit'
+import { Card, Chips, Choice, Dim, Switch, Tap } from '~/components/kit'
+import Notifications from '~/components/Notifications'
 import { EQUIPMENT, type Equipment } from '~/lib/moves'
-import { signOut, updatePrefs, useStore } from '~/lib/store'
+import {
+    importBackup,
+    signOut,
+    updatePrefs,
+    useStore,
+    useToday,
+} from '~/lib/store'
+import { parseBackup } from '~/lib/training'
 
 const WEEK = [
     ['Mon', 'Strength'],
@@ -44,45 +52,59 @@ export default function Settings() {
                     automatically, and each movement keeps its own progress.
                 </Dim>
             </Card>
-            <Card title="Sets per movement">
-                <Chips>
-                    <Tap
-                        on={prefs.sets === 2}
-                        onClick={() => updatePrefs({ sets: 2 })}
-                    >
-                        2 sets (weeks 1–2)
-                    </Tap>
-                    <Tap
-                        on={prefs.sets === 3}
-                        onClick={() => updatePrefs({ sets: 3 })}
-                    >
-                        3 sets
-                    </Tap>
-                </Chips>
-            </Card>
-            <Card title="Options">
-                <Chips>
-                    <Tap
-                        on={prefs.flare}
-                        onClick={() => updatePrefs({ flare: !prefs.flare })}
-                    >
-                        Knee flare-up: {prefs.flare ? 'ON' : 'off'}
-                    </Tap>
-                    <Tap
-                        on={prefs.sprintsOn}
-                        onClick={() =>
-                            updatePrefs({ sprintsOn: !prefs.sprintsOn })
-                        }
-                    >
-                        Alternate sprints Tuesdays:{' '}
-                        {prefs.sprintsOn ? 'ON' : 'off'}
-                    </Tap>
-                </Chips>
-                <Dim>
-                    Flare-up mode removes squats and replaces intervals with an
-                    easy row. Turn sprints on from week 5; Tuesdays then
-                    alternate between 4×4 intervals and sprints.
-                </Dim>
+            <Notifications />
+            <Card title="Training">
+                <Setting label="Sets per exercise">
+                    <Choice
+                        label="Sets per exercise"
+                        options={[
+                            [2, '2'],
+                            [3, '3'],
+                        ]}
+                        value={prefs.sets}
+                        onChange={sets => updatePrefs({ sets })}
+                    />
+                </Setting>
+                <Setting label="Rest between sets, seconds">
+                    <Choice
+                        label="Rest between sets"
+                        options={[30, 45, 60, 90].map(n => [n, `${n}`])}
+                        value={prefs.rest}
+                        onChange={rest => updatePrefs({ rest })}
+                    />
+                </Setting>
+                <Setting label="Sessions a week for a streak">
+                    <Choice
+                        label="Weekly goal"
+                        options={[3, 4, 5, 6].map(n => [n, `${n}`])}
+                        value={prefs.goal}
+                        onChange={goal => updatePrefs({ goal })}
+                    />
+                </Setting>
+                <Switch
+                    label="Variety days"
+                    note="Themed routines on Wednesday and Friday. Monday stays the same, so you can see progress."
+                    checked={prefs.variety}
+                    onChange={variety => updatePrefs({ variety })}
+                />
+                <Switch
+                    label="Spoken cues"
+                    note="Says what is next while you rest. May pause your music."
+                    checked={prefs.voice}
+                    onChange={voice => updatePrefs({ voice })}
+                />
+                <Switch
+                    label="Alternate sprints on Tuesdays"
+                    note="From week 5: every other interval day becomes sprints."
+                    checked={prefs.sprintsOn}
+                    onChange={sprintsOn => updatePrefs({ sprintsOn })}
+                />
+                <Switch
+                    label="Knee flare-up"
+                    note="Leaves out everything that loads the knee and makes interval days easy."
+                    checked={prefs.flare}
+                    onChange={flare => updatePrefs({ flare })}
+                />
             </Card>
             <Card title="Week">
                 <dl className="grid grid-cols-[4rem_1fr] gap-y-2 text-sm">
@@ -133,8 +155,18 @@ export default function Settings() {
                     </li>
                 </List>
             </Card>
+            <Backup />
             <SignOut />
         </>
+    )
+}
+
+function Setting({ label, children }: { label: string; children: ReactNode }) {
+    return (
+        <div className="mb-4">
+            <div className="mb-2">{label}</div>
+            {children}
+        </div>
     )
 }
 
@@ -163,5 +195,56 @@ function SignOut() {
         <div className="text-center">
             <Tap onClick={onClick}>Sign out</Tap>
         </div>
+    )
+}
+
+function Backup() {
+    const { prefs, log } = useStore()
+    const today = useToday()
+    const input = useRef<HTMLInputElement>(null)
+
+    function download() {
+        const blob = new Blob([JSON.stringify({ prefs, log }, null, 1)], {
+            type: 'application/json',
+        })
+        const a = document.createElement('a')
+        a.href = URL.createObjectURL(blob)
+        a.download = `training-log-${today}.json`
+        a.click()
+        URL.revokeObjectURL(a.href)
+    }
+
+    async function upload(file: File) {
+        try {
+            const backup = parseBackup(await file.text())
+            importBackup(backup)
+            toast(`Imported ${backup.log.length} sessions`)
+        } catch {
+            toast('That file is not a training log')
+        }
+    }
+
+    return (
+        <Card title="Backup">
+            <Dim className="mt-0 mb-3">
+                Your log is saved to your account. Import adds sessions from a
+                file and replaces your settings.
+            </Dim>
+            <Chips>
+                <Tap onClick={download}>Export</Tap>
+                <Tap onClick={() => input.current?.click()}>Import</Tap>
+                <input
+                    ref={input}
+                    type="file"
+                    accept="application/json,.json"
+                    hidden
+                    onChange={e => {
+                        const file = e.target.files?.[0]
+                        e.target.value = ''
+                        if (file) void upload(file)
+                    }}
+                />
+            </Chips>
+        </Card>
     )
 }

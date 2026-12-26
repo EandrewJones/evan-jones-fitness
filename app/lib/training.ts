@@ -1,5 +1,14 @@
 // The training rules: pure functions of State and a YYYY-MM-DD date.
-import { isWeighted, MOVES, type Equipment, type Move } from './moves'
+import {
+    findMove,
+    isWeighted,
+    MOVES,
+    SLOTS,
+    type Equipment,
+    type Move,
+    type Slot,
+} from './moves'
+import { FOUNDATION, ROUTINES, VARIETY, type Routine } from './routines'
 
 export const TYPES = {
     strength: 'Strength',
@@ -28,6 +37,15 @@ export interface Session {
     items?: Item[]
     minutes?: number
     meters?: number
+    /** Strength: the routine's id, and how long it took. */
+    routine?: string
+    seconds?: number
+    /** 1 (easy) to 5 (all out). */
+    effort?: number
+    /** Worst knee pain during the session, 0 to 10. */
+    knee?: number
+    /** The knee a day later. */
+    kneeNext?: 'ok' | 'sore'
 }
 
 export interface SetRow {
@@ -42,10 +60,30 @@ export interface Draft {
     swapped: boolean
     finished: boolean
     warm: boolean[]
-    sets: Record<string, { level: number; rows: SetRow[] }>
+    /** By rowsKey(): changing level keeps the sets already done. */
+    rows: Record<string, SetRow[]>
+    /** A chosen routine's id; null follows the calendar. */
+    routine: string | null
+    /** Changes which candidates the routine picks. */
+    shuffle: number
+    /** Moves chosen by hand. */
+    swaps: Partial<Record<Slot, string>>
+    startedAt: number | null
+    /** The logged session, once finished. */
+    sessionId: string | null
     /** null until edited: the type's default length applies. */
     minutes: number | null
     meters: string
+}
+
+/** Push notifications; times are HH:MM in `tz`. */
+export interface Reminders {
+    plan: boolean
+    planAt: string
+    nudge: boolean
+    nudgeAt: string
+    recap: boolean
+    tz: string
 }
 
 /** Settings and the unfinished session; saved as one document. */
@@ -54,6 +92,14 @@ export interface Prefs {
     flare: boolean
     sprintsOn: boolean
     equipment: Record<Equipment, boolean>
+    /** Follow themed routines on Wednesdays and Fridays. */
+    variety: boolean
+    /** Seconds between sets. */
+    rest: number
+    /** Sessions that make a week count toward the streak. */
+    goal: number
+    voice: boolean
+    reminders: Reminders
     levels: Record<string, number>
     weights: Record<string, number>
     draft: Draft | null
@@ -70,10 +116,29 @@ export const DEFAULT_PREFS: Prefs = {
     flare: false,
     sprintsOn: false,
     equipment: { kb: false, bands: true, bar: false },
+    variety: true,
+    rest: 60,
+    goal: 4,
+    voice: false,
+    reminders: {
+        plan: true,
+        planAt: '07:30',
+        nudge: true,
+        nudgeAt: '18:00',
+        recap: true,
+        tz: 'America/Los_Angeles',
+    },
     levels: {},
     weights: {},
     draft: null,
 }
+
+/** Fills in settings added since `saved` was written. */
+export const withDefaults = (saved?: Partial<Prefs> | null): Prefs => ({
+    ...DEFAULT_PREFS,
+    ...saved,
+    reminders: { ...DEFAULT_PREFS.reminders, ...saved?.reminders },
+})
 
 // Sunday first, like Date.getDay().
 const WEEK: SessionType[] = [
@@ -91,9 +156,20 @@ export function isoDate(d: Date) {
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 }
 
-function parseDate(date: string) {
+export function parseDate(date: string) {
     const [y, m, d] = date.split('-').map(Number)
     return new Date(y, m - 1, d)
+}
+
+export function addDays(date: string, days: number) {
+    const d = parseDate(date)
+    d.setDate(d.getDate() + days)
+    return isoDate(d)
+}
+
+/** The Monday on or before `date`. */
+export function weekStart(date: string) {
+    return addDays(date, -((parseDate(date).getDay() + 6) % 7))
 }
 
 export function niceDate(date: string) {
@@ -108,14 +184,15 @@ export const isSaturday = (date: string) => parseDate(date).getDay() === 6
 
 /** Sessions logged since Monday. */
 export function weekCount(log: Session[], date: string) {
-    const monday = parseDate(date)
-    monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7))
-    const from = isoDate(monday)
+    const from = weekStart(date)
     return log.filter(s => s.date >= from).length
 }
 
+/** The plan for a day of the week, before any adjustment. */
+export const plannedType = (date: string) => WEEK[parseDate(date).getDay()]
+
 export function scheduledType({ prefs, log }: State, date: string) {
-    const type = WEEK[parseDate(date).getDay()]
+    const type = plannedType(date)
     if (type !== 'intervals') return type
     if (prefs.flare) return 'easy'
     if (prefs.sprintsOn) {
@@ -127,23 +204,31 @@ export function scheduledType({ prefs, log }: State, date: string) {
     return type
 }
 
+export const blankDraft = (date: string, planned: SessionType): Draft => ({
+    date,
+    type: planned,
+    planned,
+    swapped: false,
+    finished: false,
+    warm: [false, false],
+    rows: {},
+    routine: null,
+    shuffle: 0,
+    swaps: {},
+    startedAt: null,
+    sessionId: null,
+    minutes: null,
+    meters: '',
+})
+
 /** The day's draft: the saved one if it is from `date`, else a new one. */
 export function draftFor(state: State, date: string): Draft {
     const planned = scheduledType(state, date)
-    const saved = state.prefs.draft
-    if (saved?.date !== date) {
-        return {
-            date,
-            type: planned,
-            planned,
-            swapped: false,
-            finished: false,
-            warm: [false, false],
-            sets: {},
-            minutes: null,
-            meters: '',
-        }
+    const saved = state.prefs.draft && {
+        ...blankDraft(date, planned),
+        ...state.prefs.draft,
     }
+    if (saved?.date !== date) return blankDraft(date, planned)
     if (saved.finished) return saved
     // Turning on flare mode mid-day, say, changes the plan.
     if (!saved.swapped && saved.type !== planned) {
@@ -152,17 +237,49 @@ export function draftFor(state: State, date: string): Draft {
     return { ...saved, planned }
 }
 
-/** Whether a move suits the kettlebell situation: see Move.kettlebell. */
-export function fitsEquipment(prefs: Prefs, move: Move) {
-    return (
-        move.kettlebell === undefined || move.kettlebell === prefs.equipment.kb
-    )
+/** Whether a move is safe and possible right now. */
+function isAllowed(prefs: Prefs, move: Move) {
+    if (prefs.flare && move.loadsKnee) return false
+    const { after } = move
+    if (after && (prefs.levels[after.move] ?? 0) < after.level) return false
+    return move.levels.some((_, i) => hasNeeds(prefs, move, i))
 }
 
-export function activeMoves(prefs: Prefs) {
-    return MOVES.filter(
-        m => fitsEquipment(prefs, m) && !(prefs.flare && m.id === 'squat')
-    )
+/** Every move that could fill a slot, the main one first. */
+export const movesFor = (prefs: Prefs, slot: Slot) =>
+    MOVES.filter(m => m.slot === slot && isAllowed(prefs, m))
+
+/** The routine the calendar gives a day. */
+export function routineOf(prefs: Prefs, date: string): Routine {
+    const day = parseDate(date).getDay()
+    if (!prefs.variety || (day !== 3 && day !== 5)) return FOUNDATION
+    // Counts variety days, so the routines come round in turn.
+    const weeks = Math.round(parseDate(weekStart(date)).getTime() / 604_800_000)
+    return VARIETY[(weeks * 2 + (day === 5 ? 1 : 0)) % VARIETY.length]
+}
+
+function hash(text: string) {
+    let h = 2166136261
+    for (const c of text) h = Math.imul(h ^ c.charCodeAt(0), 16777619)
+    return h >>> 0
+}
+
+/** The day's routine and the moves it comes to. */
+export function workoutOf({ prefs }: State, draft: Draft) {
+    const routine =
+        ROUTINES.find(r => r.id === draft.routine) ??
+        routineOf(prefs, draft.date)
+    const moves = SLOTS.flatMap(({ id: slot }) => {
+        if (routine.skip?.includes(slot)) return []
+        const allowed = movesFor(prefs, slot)
+        const swap = allowed.find(m => m.id === draft.swaps[slot])
+        const picks = (routine.picks[slot] ?? []).flatMap(
+            id => allowed.find(m => m.id === id) ?? []
+        )
+        const at = hash(`${draft.date}${slot}${draft.shuffle}`) % picks.length
+        return swap ?? picks[at] ?? allowed[0] ?? []
+    })
+    return { routine, moves }
 }
 
 const hasNeeds = (prefs: Prefs, move: Move, level: number) =>
@@ -209,14 +326,31 @@ export function lastDone(log: Session[], moveId: string, level?: number) {
     return null
 }
 
-/** A move's sets for the draft, prefilled from last time. */
+export const rowsKey = (move: Move, level: number) => `${move.id}:${level}`
+
+/** Sets ticked at a move's other levels, which count toward today's total. */
+function doneElsewhere(draft: Draft, move: Move, level: number) {
+    return move.levels.reduce(
+        (sum, _, i) =>
+            i === level
+                ? sum
+                : sum +
+                  (draft.rows[rowsKey(move, i)] ?? []).filter(r => r.done)
+                      .length,
+        0
+    )
+}
+
+/** A move's sets at its current level, prefilled from last time. */
 export function rowsFor(state: State, draft: Draft, move: Move): SetRow[] {
     const level = levelOf(state.prefs, move)
-    const saved = draft.sets[move.id]
-    const rows = saved?.level === level ? saved.rows : []
+    const rows = draft.rows[rowsKey(move, level)] ?? []
     const last = lastDone(state.log, move.id, level)?.item.sets
+    const left = state.prefs.sets - doneElsewhere(draft, move, level)
+    // Fewer sets, chosen mid-workout, must not hide ones already done.
+    const done = rows.findLastIndex(r => r.done) + 1
     return Array.from(
-        { length: state.prefs.sets },
+        { length: Math.max(left, done) },
         (_, i) =>
             rows[i] ?? {
                 v: last?.[i] ?? last?.at(-1) ?? move.levels[level].min,
@@ -224,6 +358,42 @@ export function rowsFor(state: State, draft: Draft, move: Move): SetRow[] {
             }
     )
 }
+
+export interface Step {
+    key: string
+    move: Move
+    /** Which of the move's sets. */
+    index: number
+    sets: number
+    row: SetRow
+}
+
+/** Every set in the order to do them: a pair's moves alternate. */
+export function stepsOf(state: State, draft: Draft): Step[] {
+    const { moves } = workoutOf(state, draft)
+    return [1, 2, 3].flatMap(pair => {
+        const slots = SLOTS.filter(s => s.pair === pair).map(s => s.id as Slot)
+        const lists = moves
+            .filter(m => slots.includes(m.slot))
+            .map(move =>
+                rowsFor(state, draft, move).map((row, index, all) => ({
+                    key: `${move.id}:${index}`,
+                    move,
+                    index,
+                    sets: all.length,
+                    row,
+                }))
+            )
+        const rounds = Math.max(0, ...lists.map(l => l.length))
+        return Array.from({ length: rounds }, (_, i) =>
+            lists.flatMap(l => l[i] ?? [])
+        ).flat()
+    })
+}
+
+/** Rough length: a warm-up, then about 40 s of work and a rest per set. */
+export const estimateMinutes = (prefs: Prefs, steps: Step[]) =>
+    Math.round(5 + (steps.length * (40 + prefs.rest)) / 60)
 
 /** Every set hit the top of the range last time. */
 export function readyToProgress({ prefs, log }: State, move: Move) {
@@ -247,27 +417,62 @@ export function minutesOf({ type, date, minutes }: Draft) {
 export function sessionFrom(
     state: State,
     draft: Draft,
-    id: string
+    id: string,
+    now: number
 ): Session | null {
     const { prefs } = state
     const session: Session = { id, date: draft.date, type: draft.type }
     if (draft.type !== draft.planned) session.planned = draft.planned
     if (draft.type === 'strength') {
         session.flare = prefs.flare
-        session.items = activeMoves(prefs).flatMap(move => {
-            const level = levelOf(prefs, move)
-            const sets = rowsFor(state, draft, move)
-                .filter(r => r.done)
-                .map(r => r.v)
-            if (!sets.length) return []
-            const w = isWeighted(move.levels[level]) && prefs.weights[move.id]
-            return [{ id: move.id, level, sets, ...(w ? { w } : {}) }]
-        })
+        session.routine = workoutOf(state, draft).routine.id
+        if (draft.startedAt) {
+            session.seconds = Math.round((now - draft.startedAt) / 1000)
+        }
+        // Everything ticked, including moves since swapped away.
+        session.items = MOVES.flatMap(move =>
+            move.levels.flatMap((l, level) => {
+                const rows = draft.rows[rowsKey(move, level)] ?? []
+                const sets = rows.filter(r => r.done).map(r => r.v)
+                if (!sets.length) return []
+                const w = isWeighted(l) && prefs.weights[move.id]
+                return [{ id: move.id, level, sets, ...(w ? { w } : {}) }]
+            })
+        )
         return session.items.length ? session : null
     }
     session.minutes = minutesOf(draft)
     if (Number(draft.meters) > 0) session.meters = Number(draft.meters)
     return session
+}
+
+/* ---------- the knee rules ---------- */
+
+/** The last session, if the knee hasn't been checked since. */
+export function kneeCheckFor(log: Session[], today: string) {
+    const last = log.at(-1)
+    return last &&
+        last.date < today &&
+        last.date >= addDays(today, -2) &&
+        !last.kneeNext
+        ? last
+        : null
+}
+
+/** One level easier for each knee-loading move in a session. */
+export function stepBackFrom(prefs: Prefs, session: Session) {
+    const levels = { ...prefs.levels }
+    const moves = (session.items ?? []).flatMap(i => findMove(i.id) ?? [])
+    const eased = new Set<string>()
+    for (const move of moves) {
+        if (!move.loadsKnee && move.id !== 'leg') continue
+        if (eased.has(move.label)) continue
+        const easier = nextLevel(prefs, move, -1)
+        if (easier === null) continue
+        levels[move.id] = easier
+        eased.add(move.label)
+    }
+    return { levels, eased: [...eased] }
 }
 
 /**
@@ -291,7 +496,11 @@ export function parseBackup(text: string): State {
     const from = raw.prefs ?? { ...raw, equipment: raw.eq }
     const prefs: Prefs = { ...DEFAULT_PREFS }
     for (const key of Object.keys(prefs) as (keyof Prefs)[]) {
-        if (key !== 'draft' && typeof from[key] === typeof prefs[key]) {
+        if (
+            key !== 'draft' &&
+            from[key] !== null &&
+            typeof from[key] === typeof prefs[key]
+        ) {
             Object.assign(prefs, { [key]: from[key] })
         }
     }

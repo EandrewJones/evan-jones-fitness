@@ -11,7 +11,8 @@ export interface Pose {
     hand: Point
     farAnkle?: Point
     farHand?: Point
-    /** Foot vector from the far ankle, when it moves. */
+    /** Foot vectors from the ankles, when they move. */
+    foot?: Point
     farFoot?: Point
     /** Joints given outright instead of solved. */
     knee?: Point
@@ -25,6 +26,7 @@ export type Prop =
     | 'kbarm'
     | 'bandfoot'
     | 'bandfeet'
+    | 'bandhands'
     | 'seat'
     | ['band' | 'chain', number, number]
 
@@ -91,6 +93,7 @@ function mix(a: Pose, b: Pose, t: number): Pose {
         hand: point(a.hand, b.hand),
         farAnkle: maybe(a.farAnkle, b.farAnkle),
         farHand: maybe(a.farHand, b.farHand),
+        foot: maybe(a.foot, b.foot),
         farFoot: maybe(a.farFoot, b.farFoot),
         knee: maybe(a.knee, b.knee),
         farKnee: maybe(a.farKnee, b.farKnee),
@@ -134,7 +137,7 @@ export function limbs(form: Form, pose: Pose) {
     return {
         head,
         torso: [hip, shoulder],
-        leg: leg(pose.ankle, pose.knee, form.foot, form.kneeBend),
+        leg: leg(pose.ankle, pose.knee, pose.foot ?? form.foot, form.kneeBend),
         arm: arm(pose.hand, pose.elbow, form.elbowBend),
         farLeg:
             pose.farAnkle &&

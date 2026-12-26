@@ -17,4 +17,4 @@ pnpm typecheck && pnpm lint && pnpm test
 pnpm run deploy    # build, migrate D1, deploy (`pnpm deploy` is a different, built-in command)
 ```
 
-Needs `wrangler login`. To change the passphrase, which signs out every device: `pnpm exec wrangler secret put PASSWORD`. Use a long random one; login attempts are not rate limited.
+Needs `wrangler login` and two Worker secrets: `PASSWORD`, and `VAPID_KEY`, a private P-256 JWK that signs push notifications (replacing it means turning notifications on again on each device). To change the passphrase, which signs out every device: `pnpm exec wrangler secret put PASSWORD`. Use a long random one; login attempts are not rate limited.

@@ -1,180 +1,282 @@
-import { RiDeleteBinLine } from '@remixicon/react'
-import { useRef } from 'react'
+import { RiArrowRightSLine } from '@remixicon/react'
 import { toast } from 'sonner'
-import { Card, Chips, Dim, Tap } from '~/components/kit'
-import { MOVES, type Move } from '~/lib/moves'
-import { deleteSession, importBackup, useStore, useToday } from '~/lib/store'
 import {
-    fitsEquipment,
-    lastDone,
+    Bars,
+    Calendar,
+    Columns,
+    TrendChart,
+    type Point,
+} from '~/components/charts'
+import { Thumbnail } from '~/components/Figure'
+import { Card, Dim, Heading, Tap, Tile } from '~/components/kit'
+import Sheet from '~/components/Sheet'
+import { findMove, MOVES, type Move } from '~/lib/moves'
+import { ROUTINES } from '~/lib/routines'
+import {
+    muscleSets,
+    pace,
+    recordsIn,
+    rowingByWeek,
+    sum,
+    totals,
+    weekStreak,
+} from '~/lib/stats'
+import { addSession, deleteSession, useStore, useToday } from '~/lib/store'
+import { clock } from '~/lib/timer'
+import {
     levelOf,
     niceDate,
-    parseBackup,
     TYPES,
     weekCount,
+    type Item,
     type Session,
 } from '~/lib/training'
 
 export default function Progress() {
-    const { prefs, log } = useStore()
+    const { log, prefs } = useStore()
     const today = useToday()
-    const moves = MOVES.filter(
-        m => fitsEquipment(prefs, m) || lastDone(log, m.id)
+    if (!log.length) {
+        return (
+            <>
+                <h1 className="text-2xl font-semibold">Progress</h1>
+                <Card>
+                    <h2 className="font-semibold">Nothing logged yet</h2>
+                    <Dim>
+                        Finish a session and your streak, records and trends
+                        start here.
+                    </Dim>
+                </Card>
+            </>
+        )
+    }
+    const muscles = Object.entries(muscleSets(log, today))
+    const rowing = rowingByWeek(log, today, 8)
+    const knee = log.filter(s => s.knee !== undefined).slice(-20)
+    const strength = MOVES.filter(m =>
+        log.some(s => s.items?.some(i => i.id === m.id))
     )
     return (
         <>
             <h1 className="text-2xl font-semibold">Progress</h1>
-            <Dim>
-                {log.length} sessions logged · {weekCount(log, today)} this week
-            </Dim>
-            <Card title="Strength">
-                {moves.map(move => (
-                    <MoveProgress key={move.id} move={move} />
-                ))}
-                <Dim>
-                    Lines show total reps (or seconds) per session, last 12
-                    sessions.
-                </Dim>
+            <div className="my-4 grid grid-cols-3 gap-2">
+                <Tile
+                    label="week streak"
+                    value={weekStreak(log, today, prefs.goal)}
+                />
+                <Tile
+                    label="this week"
+                    value={`${weekCount(log, today)}/${prefs.goal}`}
+                />
+                <Tile label="sessions" value={log.length} />
+            </div>
+            <Card title="Last 16 weeks">
+                <Calendar
+                    dates={log.map(s => s.date)}
+                    today={today}
+                    weeks={16}
+                />
             </Card>
+            {muscles.some(([, n]) => n > 0) && (
+                <Card title="Sets per muscle this week">
+                    <Bars rows={muscles} />
+                    <Dim>A helping muscle counts as half a set.</Dim>
+                </Card>
+            )}
+            {strength.length > 0 && (
+                <Card title="Exercises">
+                    <ul>
+                        {strength.map(move => (
+                            <li
+                                key={move.id}
+                                className="border-t first:border-t-0"
+                            >
+                                <MoveProgress move={move} />
+                            </li>
+                        ))}
+                    </ul>
+                </Card>
+            )}
+            {rowing.some(w => w.minutes > 0) && (
+                <Card title="Rowing minutes per week">
+                    <Columns
+                        rows={rowing.map(({ week, minutes }) => [
+                            `${Number(week.slice(5, 7))}/${Number(week.slice(8))}`,
+                            minutes,
+                        ])}
+                    />
+                </Card>
+            )}
+            {knee.length > 1 && (
+                <Card title="Worst knee pain per session">
+                    <TrendChart
+                        name="Knee pain"
+                        max={5}
+                        points={knee.map(s => ({
+                            value: s.knee ?? 0,
+                            label: `${niceDate(s.date)}: ${s.knee === 5 ? '5 or more' : s.knee}${s.kneeNext === 'sore' ? ', still sore next day' : ''}`,
+                        }))}
+                    />
+                </Card>
+            )}
             <Card title="Recent sessions">
-                {log.length === 0 && <Dim>Nothing yet.</Dim>}
                 <ul>
                     {log
                         .slice(-20)
                         .toReversed()
                         .map(session => (
-                            <SessionRow key={session.id} session={session} />
+                            <li
+                                key={session.id}
+                                className="border-t first:border-t-0"
+                            >
+                                <SessionRow session={session} />
+                            </li>
                         ))}
                 </ul>
             </Card>
-            <Backup />
         </>
     )
 }
 
+const ROW =
+    'flex min-h-14 w-full items-center gap-3 py-2 text-left active:bg-muted'
+
+const describe = (move: Move, item: Item) =>
+    `${item.sets.join(', ')} ${move.levels[item.level]?.unit ?? ''}${item.w ? ` at ${item.w} kg` : ''}`
+
 function MoveProgress({ move }: { move: Move }) {
-    const { prefs, log } = useStore()
+    const { log, prefs } = useStore()
+    const history = log.flatMap(s =>
+        (s.items ?? [])
+            .filter(i => i.id === move.id)
+            .map(item => ({ date: s.date, item }))
+    )
+    const latest = history[history.length - 1]
     const level = levelOf(prefs, move)
-    const last = lastDone(log, move.id)
-    const totals = log
-        .flatMap(s => s.items ?? [])
-        .filter(i => i.id === move.id)
-        .map(i => i.sets.reduce((a, b) => a + b, 0))
+    // Reps at one level don't compare with reps at another.
+    const levels = [...new Set(history.map(h => h.item.level))].sort(
+        (a, b) => b - a
+    )
     return (
-        <div className="flex items-center gap-3 border-t py-3 first-of-type:border-t-0 first-of-type:pt-0">
-            <div className="flex-1 text-sm text-muted-foreground">
-                {move.label} · level {level + 1} of {move.levels.length}
-                <div className="font-semibold text-foreground">
-                    {move.levels[level].name}
-                </div>
-                {last
-                    ? `Last: ${last.item.sets.join(', ')} ${move.levels[last.item.level]?.unit ?? ''}${last.item.w ? ` @ ${last.item.w} kg` : ''} · ${niceDate(last.date)}`
-                    : 'No sets logged yet'}
-            </div>
-            <Spark values={totals.slice(-12)} />
-        </div>
+        <Sheet
+            title={move.label}
+            trigger={open => (
+                <button type="button" className={ROW} onClick={open}>
+                    <Thumbnail form={move.levels[level].form} />
+                    <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-semibold">
+                            {move.label}
+                            {move.levels.length > 1 &&
+                                ` · level ${level + 1} of ${move.levels.length}`}
+                        </span>
+                        <span className="block text-xs text-muted-foreground">
+                            {describe(move, latest.item)} ·{' '}
+                            {niceDate(latest.date)}
+                        </span>
+                    </span>
+                    <RiArrowRightSLine className="size-5 text-muted-foreground" />
+                </button>
+            )}
+        >
+            {() =>
+                levels.map(l => {
+                    const points: Point[] = history
+                        .filter(h => h.item.level === l)
+                        .slice(-20)
+                        .map(h => ({
+                            value: Math.max(...h.item.sets),
+                            label: `${niceDate(h.date)}: ${describe(move, h.item)}`,
+                        }))
+                    return (
+                        <section key={l} className="mb-6">
+                            <Heading>{move.levels[l]?.name}</Heading>
+                            <TrendChart name="Best set" points={points} />
+                        </section>
+                    )
+                })
+            }
+        </Sheet>
     )
 }
 
-function Spark({ values }: { values: number[] }) {
-    if (values.length < 2) return null
-    const min = Math.min(...values)
-    const range = Math.max(...values) - min || 1
-    const points = values.map((v, i) => {
-        const x = 3 + (i * 94) / (values.length - 1)
-        const y = 26 - ((v - min) * 22) / range
-        return `${x.toFixed(1)},${y.toFixed(1)}`
-    })
-    return (
-        <svg width="100" height="30" className="shrink-0" aria-hidden>
-            <polyline
-                fill="none"
-                stroke="var(--neon)"
-                strokeWidth="2"
-                points={points.join(' ')}
-            />
-        </svg>
-    )
-}
-
-function describe(s: Session) {
-    const parts =
-        s.type === 'strength'
-            ? [`${s.items?.length ?? 0} movements`, s.flare && 'flare']
-            : [`${s.minutes} min`, s.meters && `${s.meters} m`]
-    if (s.planned) parts.push(`instead of ${TYPES[s.planned].toLowerCase()}`)
-    return parts.filter(Boolean).join(' · ')
-}
+const EFFORT = ['', 'easy', 'fine', 'good', 'hard', 'max']
 
 function SessionRow({ session }: { session: Session }) {
-    return (
-        <li className="flex items-center gap-3 border-t py-2 text-sm first:border-t-0">
-            <div className="flex-1">
-                {niceDate(session.date)} · {TYPES[session.type]}
-                <div className="text-muted-foreground">{describe(session)}</div>
-            </div>
-            <Tap
-                aria-label={`Delete ${TYPES[session.type]}, ${niceDate(session.date)}`}
-                onClick={() => {
-                    if (confirm('Delete this session from your history?')) {
-                        deleteSession(session.id)
-                    }
-                }}
-            >
-                <RiDeleteBinLine />
-            </Tap>
-        </li>
-    )
-}
-
-function Backup() {
-    const { prefs, log } = useStore()
-    const today = useToday()
-    const input = useRef<HTMLInputElement>(null)
-
-    function download() {
-        const blob = new Blob([JSON.stringify({ prefs, log }, null, 1)], {
-            type: 'application/json',
-        })
-        const a = document.createElement('a')
-        a.href = URL.createObjectURL(blob)
-        a.download = `training-log-${today}.json`
-        a.click()
-        URL.revokeObjectURL(a.href)
-    }
-
-    async function upload(file: File) {
-        try {
-            const backup = parseBackup(await file.text())
-            importBackup(backup)
-            toast(`Imported ${backup.log.length} sessions`)
-        } catch {
-            toast('That file is not a training log')
-        }
-    }
+    const { log } = useStore()
+    const { sets } = totals(session)
+    const records = recordsIn(log, session).length
+    const routine = ROUTINES.find(r => r.id === session.routine)
+    const speed = pace(session)
+    const facts = [
+        session.items ? `${sets} sets` : `${session.minutes} min`,
+        session.seconds && clock(session.seconds),
+        session.meters && `${session.meters} m`,
+        speed && `${speed} per 500 m`,
+        session.effort && `felt ${EFFORT[session.effort]}`,
+        session.flare && 'flare-up mode',
+        session.planned && `instead of ${TYPES[session.planned].toLowerCase()}`,
+    ].filter(Boolean)
 
     return (
-        <Card title="Backup">
-            <Dim className="mt-0 mb-3">
-                Your log is saved to your account. Import adds sessions from a
-                file, including one exported from the original mock, and
-                replaces your settings.
-            </Dim>
-            <Chips>
-                <Tap onClick={download}>Export</Tap>
-                <Tap onClick={() => input.current?.click()}>Import</Tap>
-                <input
-                    ref={input}
-                    type="file"
-                    accept="application/json,.json"
-                    hidden
-                    onChange={e => {
-                        const file = e.target.files?.[0]
-                        e.target.value = ''
-                        if (file) void upload(file)
-                    }}
-                />
-            </Chips>
-        </Card>
+        <Sheet
+            title={`${TYPES[session.type]}, ${niceDate(session.date)}`}
+            trigger={open => (
+                <button type="button" className={ROW} onClick={open}>
+                    <span className="flex-1 text-sm">
+                        <span className="block font-semibold">
+                            {routine?.name ?? TYPES[session.type]}
+                            {records > 0 && (
+                                <span className="font-normal text-neon-2">
+                                    {' '}
+                                    · {records} new best
+                                </span>
+                            )}
+                        </span>
+                        <span className="block text-xs text-muted-foreground">
+                            {niceDate(session.date)} ·{' '}
+                            {facts.slice(0, 2).join(' · ')}
+                        </span>
+                    </span>
+                    <RiArrowRightSLine className="size-5 text-muted-foreground" />
+                </button>
+            )}
+        >
+            {({ close }) => (
+                <>
+                    <Dim className="mt-0">{facts.join(' · ')}</Dim>
+                    {session.items?.map(item => {
+                        const move = findMove(item.id)
+                        return (
+                            <div
+                                key={`${item.id}${item.level}`}
+                                className="border-t py-2 text-sm"
+                            >
+                                {move?.levels[item.level]?.name ?? item.id}
+                                <div className="text-muted-foreground">
+                                    {move
+                                        ? describe(move, item)
+                                        : sum(item.sets)}
+                                </div>
+                            </div>
+                        )
+                    })}
+                    <Tap
+                        variant="destructive"
+                        className="mt-4 w-full"
+                        onClick={() => {
+                            close()
+                            deleteSession(session.id)
+                            toast('Session deleted', {
+                                action: {
+                                    label: 'Undo',
+                                    onClick: () => addSession(session),
+                                },
+                            })
+                        }}
+                    >
+                        Delete session
+                    </Tap>
+                </>
+            )}
+        </Sheet>
     )
 }

@@ -516,6 +516,338 @@ export const FORMS = {
             'Finish with a slight lean back and the handle to the lower ribs. Glide forward about twice as slowly as you drive.',
         ],
     },
+
+    wallsit: {
+        scenery: [['l', 62, 30, 62, 148]],
+        frames: [
+            { hip: [74, 88], torso: -90, ankle: [104, 146], hand: [94, 86] },
+            { hip: [74, 106], torso: -90, ankle: [104, 146], hand: [98, 104] },
+        ],
+        cues: [
+            'Back flat on the wall, feet far enough out that shins stay vertical.',
+            'Slide down only as far as stays pain-free, then hold still and breathe.',
+            'Push through the whole foot; knees over the middle toes.',
+        ],
+    },
+    pike: {
+        foot: [6, 3],
+        elbowBend: -1,
+        frames: [
+            { hip: [90, 85], torso: 15, ankle: [52, 143], hand: [150, 145] },
+            { hip: [90, 85], torso: 40, ankle: [52, 143], hand: [150, 145] },
+        ],
+        cues: [
+            'Hips high, body in an upside-down V, weight over the hands.',
+            'Lower the top of the head toward the floor just in front of the hands.',
+            'Press the floor away and finish with the ears between the arms.',
+        ],
+    },
+    bandpress: {
+        scenery: [['l', 8, 26, 8, 74]],
+        props: [['band', 8, 48]],
+        frames: [
+            {
+                hip: [92, 78],
+                torso: -88,
+                ankle: [96, 146],
+                farAnkle: [74, 146],
+                hand: [110, 50],
+            },
+            {
+                hip: [94, 78],
+                torso: -86,
+                ankle: [96, 146],
+                farAnkle: [74, 146],
+                hand: [142, 42],
+            },
+        ],
+        cues: [
+            'Anchor the band behind you at chest height; split your stance for balance.',
+            'Ribs down, glutes tight; do not let the band arch your back.',
+            'Press out until the arms are straight, then take 2 to 3 seconds to return.',
+        ],
+    },
+    seatpressband: {
+        scenery: [['r', 58, 112, 44, 36]],
+        props: ['bandfoot'],
+        frames: [
+            { hip: [84, 106], torso: -90, ankle: [116, 146], hand: [98, 58] },
+            { hip: [84, 106], torso: -90, ankle: [116, 146], hand: [90, 18] },
+        ],
+        cues: [
+            'Sit tall with the band under both feet, hands at shoulder height.',
+            'Press straight up and finish with the biceps beside the ears.',
+            'Keep the ribs down. If the lower back arches, use less band tension.',
+        ],
+    },
+    seatpresskb: {
+        scenery: [['r', 58, 112, 44, 36]],
+        props: ['kb'],
+        frames: [
+            {
+                hip: [84, 106],
+                torso: -90,
+                ankle: [116, 146],
+                hand: [100, 50],
+                farHand: [102, 96],
+            },
+            {
+                hip: [84, 106],
+                torso: -90,
+                ankle: [116, 146],
+                hand: [92, 18],
+                farHand: [102, 96],
+            },
+        ],
+        cues: [
+            'Sit tall, bell resting on the back of the forearm, wrist straight.',
+            'Press up without leaning away; squeeze the glutes and the free fist.',
+            'Lower slowly to the shoulder before the next rep.',
+        ],
+    },
+    thrust: {
+        foot: [11, 4],
+        scenery: [['r', 22, 112, 34, 36]],
+        frames: [
+            { hip: [90, 135], torso: 214, ankle: [131, 141], hand: [84, 128] },
+            { hip: [99, 111], torso: 181, ankle: [131, 141], hand: [92, 106] },
+        ],
+        cues: [
+            'Shoulder blades on the edge of a bench or sofa, chin tucked.',
+            'Drive through the heels until the torso is flat like a table.',
+            'Squeeze the glutes for a full second; do not arch the lower back.',
+        ],
+    },
+    thrustkb: {
+        foot: [11, 4],
+        scenery: [['r', 22, 112, 34, 36]],
+        props: ['kb'],
+        frames: [
+            { hip: [90, 135], torso: 214, ankle: [131, 141], hand: [87, 113] },
+            { hip: [99, 111], torso: 181, ankle: [131, 141], hand: [96, 88] },
+        ],
+        cues: [
+            'Hold the bell on the crease of the hips, on a folded towel.',
+            'Drive through the heels until the torso is flat like a table.',
+            'Squeeze the glutes for a full second; lower under control.',
+        ],
+    },
+    pulldown: {
+        scenery: [['l', 128, 3, 176, 3]],
+        props: [['band', 152, 3]],
+        frames: [
+            { hip: [88, 80], torso: -82, ankle: [94, 146], hand: [128, 14] },
+            { hip: [86, 80], torso: -88, ankle: [94, 146], hand: [102, 62] },
+        ],
+        cues: [
+            'Anchor the band high, over a door or bar. Start with the arms long.',
+            'Pull the shoulders down first, then drive the elbows to the back pockets.',
+            'Return slowly until you feel a stretch under the arms.',
+        ],
+    },
+    pullapart: {
+        farKneeBend: 1,
+        elbowBend: 1,
+        farElbowBend: -1,
+        foot: [8, 0],
+        farFoot: [-8, 0],
+        props: ['bandhands'],
+        frames: [
+            {
+                hip: [100, 78],
+                torso: -90,
+                ankle: [108, 146],
+                farAnkle: [92, 146],
+                hand: [114, 40],
+                farHand: [86, 40],
+            },
+            {
+                hip: [100, 78],
+                torso: -90,
+                ankle: [108, 146],
+                farAnkle: [92, 146],
+                hand: [145, 38],
+                farHand: [55, 38],
+            },
+        ],
+        cues: [
+            'Front view. Band at chest height, arms nearly straight.',
+            'Pull the band apart by squeezing the shoulder blades together.',
+            'Shoulders stay low, ribs stay down. Return slowly.',
+        ],
+    },
+    proney: {
+        foot: [-9, 3],
+        frames: [
+            { hip: [84, 139], torso: -1, ankle: [17, 143], hand: [172, 144] },
+            { hip: [84, 139], torso: -15, ankle: [17, 143], hand: [170, 108] },
+        ],
+        cues: [
+            'Lie face down, arms overhead in a Y, thumbs pointing up.',
+            'Lift the arms by sliding the shoulder blades down and back.',
+            'Look at the floor. Pause for a second at the top.',
+        ],
+    },
+    sideraise: {
+        elbowBend: -1,
+        foot: [4, -8],
+        farFoot: [4, -8],
+        frames: [
+            {
+                hip: [100, 134],
+                torso: 180,
+                ankle: [169, 136],
+                farAnkle: [169, 143],
+                hand: [84, 145],
+            },
+            {
+                hip: [100, 134],
+                torso: 180,
+                ankle: [160, 99],
+                farAnkle: [169, 143],
+                hand: [84, 145],
+            },
+        ],
+        cues: [
+            'Lie on your side, hips stacked, body in one straight line.',
+            'Lift the top leg slightly behind you, heel leading and toes level.',
+            'Stop before the hips roll. Lower for 2 to 3 seconds.',
+        ],
+    },
+    calf: {
+        scenery: [['l', 136, 20, 136, 148]],
+        frames: [
+            {
+                hip: [100, 78],
+                torso: -90,
+                ankle: [104, 146],
+                hand: [133, 52],
+                foot: [12, 0],
+            },
+            {
+                hip: [102, 69],
+                torso: -90,
+                ankle: [106, 137],
+                hand: [133, 46],
+                foot: [10, 9],
+            },
+        ],
+        cues: [
+            'Fingertips on a wall for balance only.',
+            'Rise straight up over the big toe; pause for a second at the top.',
+            'Lower for 3 seconds until the heel is all the way down.',
+        ],
+    },
+    stepup: {
+        scenery: [['r', 102, 137, 54, 11]],
+        frames: [
+            {
+                hip: [94, 88],
+                torso: -78,
+                ankle: [120, 134],
+                farAnkle: [80, 146],
+                hand: [104, 80],
+            },
+            {
+                hip: [118, 67],
+                torso: -89,
+                ankle: [120, 134],
+                farAnkle: [112, 134],
+                hand: [122, 66],
+            },
+        ],
+        cues: [
+            'Whole foot on a low, solid step.',
+            'Lean slightly forward and stand up through the front heel, not off the back foot.',
+            'Lower for 3 seconds with the knee over the middle toes. Pain-free height only.',
+        ],
+    },
+    deadbug: {
+        foot: [3, -11],
+        farFoot: [3, -11],
+        frames: [
+            {
+                hip: [104, 139],
+                torso: 180,
+                knee: [106, 105],
+                ankle: [140, 107],
+                farKnee: [106, 105],
+                farAnkle: [140, 107],
+                hand: [62, 94],
+                farHand: [62, 94],
+            },
+            {
+                hip: [104, 139],
+                torso: 180,
+                knee: [137, 131],
+                ankle: [170, 125],
+                farKnee: [106, 105],
+                farAnkle: [140, 107],
+                hand: [62, 94],
+                farHand: [18, 124],
+            },
+        ],
+        cues: [
+            'Press the lower back into the floor and keep it there the whole time.',
+            'Slowly extend one leg and the opposite arm while breathing out.',
+            'Go only as low as the back stays down. Switch sides each rep.',
+        ],
+    },
+    birddog: {
+        foot: [-9, 2],
+        farFoot: [-9, 2],
+        frames: [
+            {
+                hip: [86, 107],
+                torso: -4,
+                knee: [86, 141],
+                ankle: [53, 144],
+                farKnee: [86, 141],
+                farAnkle: [53, 144],
+                hand: [131, 146],
+                farHand: [131, 146],
+            },
+            {
+                hip: [86, 107],
+                torso: -4,
+                knee: [52, 105],
+                ankle: [18, 102],
+                farKnee: [86, 141],
+                farAnkle: [53, 144],
+                hand: [131, 146],
+                farHand: [174, 94],
+            },
+        ],
+        cues: [
+            'Hands under shoulders, knees under hips; use a folded mat under the knees.',
+            'Reach one leg and the opposite arm long, not high.',
+            'Keep the hips level, as if balancing a cup of water. Pause for 2 seconds.',
+        ],
+    },
+    plank: {
+        foot: [2, 5],
+        frames: [
+            {
+                hip: [94.5, 134],
+                torso: -18,
+                ankle: [28, 141],
+                elbow: [138, 143],
+                hand: [161, 145],
+            },
+            {
+                hip: [94.5, 128],
+                torso: -11,
+                ankle: [28, 141],
+                elbow: [138, 143],
+                hand: [161, 145],
+            },
+        ],
+        cues: [
+            'Elbows under the shoulders, body in one straight line. Hold there.',
+            'Squeeze the glutes and pull the elbows toward the toes.',
+            'Stop when the hips sag; quality counts more than seconds.',
+        ],
+    },
 } satisfies Record<string, Form>
 
 export type FormId = keyof typeof FORMS

@@ -2,10 +2,19 @@ import { describe, expect, it } from 'vitest'
 import { limbs, poseAt, type Form } from './figure'
 import { FORMS } from './forms'
 import { MOVES } from './moves'
+import { dueNudges } from './nudges'
+import { ROUTINES } from './routines'
+import { recordsIn, weekStreak } from './stats'
 import {
     DEFAULT_PREFS,
     draftFor,
-    activeMoves,
+    movesFor,
+    rowsKey,
+    stepBackFrom,
+    stepsOf,
+    workoutOf,
+    addDays,
+    kneeCheckFor,
     levelOf,
     minutesOf,
     nextLevel,
@@ -70,10 +79,10 @@ describe('draft', () => {
         const draft = draftFor(s, '2026-12-23')
         const rows = rowsFor(s, draft, squat)
         expect(rows.map(r => r.v)).toEqual([10, 9, 9])
-        expect(sessionFrom(s, draft, 'x')).toBeNull()
+        expect(sessionFrom(s, draft, 'x', 0)).toBeNull()
         rows[0].done = true
-        draft.sets.squat = { level: 0, rows }
-        expect(sessionFrom(s, draft, 'x')?.items).toEqual([
+        draft.rows['squat:0'] = rows
+        expect(sessionFrom(s, draft, 'x', 0)?.items).toEqual([
             { id: 'squat', level: 0, sets: [10] },
         ])
     })
@@ -105,12 +114,9 @@ describe('equipment', () => {
     })
 
     it('swaps the hinge to match the kettlebell', () => {
-        const ids = (kb: boolean) =>
-            activeMoves(own(kb, true, false)).map(m => m.id)
-        expect(ids(true)).toContain('hinge')
-        expect(ids(true)).not.toContain('hinge_nk')
-        expect(ids(false)).toContain('hinge_nk')
-        expect(ids(false)).not.toContain('hinge')
+        const main = (kb: boolean) => movesFor(own(kb, true, false), 'hinge')[0]
+        expect(main(true).id).toBe('hinge')
+        expect(main(false).id).toBe('hinge_nk')
     })
 
     it('falls back to the nearest level the equipment allows', () => {
@@ -152,4 +158,141 @@ it("imports the mock's export with stable ids", () => {
         `${MON}-strength-2`,
     ])
     expect(() => parseBackup('{}')).toThrow()
+})
+
+describe('workouts', () => {
+    const ids = (s: State, date: string, patch = {}) =>
+        workoutOf(s, {
+            ...draftFor(s, date),
+            type: 'strength',
+            ...patch,
+        }).moves.map(m => m.id)
+
+    it('keeps Monday the same and varies Wednesday and Friday', () => {
+        const s = state()
+        expect(ids(s, MON)).toEqual(ids(s, addDays(MON, 7)))
+        const names = [2, 4, 9, 11, 16].map(
+            n => workoutOf(s, draftFor(s, addDays(MON, n))).routine.id
+        )
+        expect(new Set(names).size).toBe(5)
+        const off = state({ variety: false })
+        expect(ids(off, addDays(MON, 2))).toEqual(ids(off, MON))
+    })
+
+    it('never picks a move that is unsafe, out of reach or impossible', () => {
+        for (const flare of [true, false])
+            for (const kb of [true, false])
+                for (const bands of [true, false])
+                    for (const routine of ROUTINES)
+                        for (let shuffle = 0; shuffle < 8; shuffle++) {
+                            const equipment = { kb, bands, bar: false }
+                            const s = state({ flare, equipment })
+                            const got = ids(s, MON, {
+                                routine: routine.id,
+                                shuffle,
+                            })
+                            const slots = 6 - (routine.skip?.length ?? 0)
+                            expect(got).toHaveLength(flare ? slots - 1 : slots)
+                            // Both need a level this person hasn't reached.
+                            expect(got).not.toContain('pike')
+                            expect(got).not.toContain('stepup')
+                            if (flare) expect(got).not.toContain('birddog')
+                            if (!bands) expect(got).not.toContain('latwalk')
+                        }
+    })
+
+    it('alternates the moves of a pair', () => {
+        const s = state()
+        const order = stepsOf(s, draftFor(s, MON)).map(x => x.key)
+        expect(order.slice(0, 5)).toEqual([
+            'squat:0',
+            'push:0',
+            'squat:1',
+            'push:1',
+            'hinge_nk:0',
+        ])
+        expect(order).toHaveLength(12)
+    })
+
+    it('keeps sets already done when the level changes', () => {
+        const s = state({ levels: { push: 1 } })
+        const push = MOVES.find(m => m.id === 'push')!
+        const draft = draftFor(s, MON)
+        draft.rows[rowsKey(push, 1)] = [{ v: 6, done: true }]
+        const easier = state({ levels: { push: 0 } })
+        expect(rowsFor(easier, draft, push)).toHaveLength(1)
+        expect(sessionFrom(easier, draft, 'x', 0)?.items).toEqual([
+            { id: 'push', level: 1, sets: [6] },
+        ])
+    })
+})
+
+describe('knee rules', () => {
+    it('asks once, within two days', () => {
+        const s = strength([8])
+        expect(kneeCheckFor([s], MON)).toBeNull()
+        expect(kneeCheckFor([s], TUE)).toBe(s)
+        expect(kneeCheckFor([s], '2026-12-24')).toBeNull()
+        expect(kneeCheckFor([{ ...s, kneeNext: 'ok' }], TUE)).toBeNull()
+    })
+
+    it('steps back only what was done and loads the knee', () => {
+        const equipment = { kb: true, bands: true, bar: false }
+        const levels = { squat: 2, push: 2 }
+        const { prefs } = state({ equipment, levels })
+        expect(stepBackFrom(prefs, strength([8]))).toEqual({
+            levels: { squat: 1, push: 2 },
+            eased: ['Squat'],
+        })
+    })
+})
+
+describe('stats', () => {
+    it('counts weeks in a row that met the goal', () => {
+        const week = (n: number, count: number) =>
+            Array.from({ length: count }, (_, i) =>
+                strength([8], addDays(MON, n * 7 + i))
+            )
+        const log = [...week(-3, 1), ...week(-2, 4), ...week(-1, 4)]
+        expect(weekStreak(log, MON, 4)).toBe(2)
+        expect(weekStreak([...log, ...week(0, 4)], addDays(MON, 5), 4)).toBe(3)
+    })
+
+    it('finds new bests, but not a first try', () => {
+        const [a, b, c] = [
+            strength([8, 8], '2026-12-14'),
+            strength([9, 7], '2026-12-16'),
+            strength([9, 9], '2026-12-18'),
+        ]
+        const log = [a, b, c]
+        expect(log.map(s => recordsIn(log, s).length)).toEqual([0, 1, 0])
+    })
+})
+
+describe('nudges', () => {
+    const kinds = (s: State, date: string, time: string) =>
+        dueNudges(s, date, time).map(n => n.kind)
+
+    it('sends the plan in the morning and a nudge if nothing was done', () => {
+        expect(kinds(state(), MON, '07:15')).toEqual([])
+        expect(kinds(state(), MON, '07:30')).toEqual(['plan'])
+        expect(kinds(state(), MON, '08:30')).toEqual([])
+        expect(kinds(state(), MON, '18:00')).toEqual(['nudge'])
+        expect(kinds(state({}, [strength([8])]), MON, '18:00')).toEqual([])
+    })
+
+    it('leaves rest days alone, apart from the recap', () => {
+        const sunday = '2026-12-27'
+        expect(kinds(state(), sunday, '07:30')).toEqual([])
+        expect(kinds(state(), sunday, '18:00')).toEqual([])
+        expect(kinds(state({}, [strength([8])]), sunday, '18:00')).toEqual([
+            'recap',
+        ])
+    })
+
+    it('says when one session would finish the week', () => {
+        const log = [0, 1, 2].map(n => strength([8], addDays(MON, n)))
+        const [nudge] = dueNudges(state({}, log), addDays(MON, 3), '18:00')
+        expect(nudge.title).toBe('One session to go')
+    })
 })

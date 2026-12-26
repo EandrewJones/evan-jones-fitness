@@ -36,22 +36,102 @@ export function BigButton(props: ComponentProps<typeof Button>) {
     )
 }
 
+export function Heading({ className, ...props }: ComponentProps<'h2'>) {
+    return (
+        <h2
+            className={cn(
+                'mb-3 text-xs font-semibold tracking-widest text-muted-foreground uppercase',
+                className
+            )}
+            {...props}
+        />
+    )
+}
+
 export function Card({
     title,
+    className,
     children,
 }: {
     title?: string
+    className?: string
     children: ReactNode
 }) {
     return (
-        <section className="my-4 border bg-card p-4">
-            {title && (
-                <h2 className="mb-3 text-xs font-semibold tracking-widest text-muted-foreground uppercase">
-                    {title}
-                </h2>
-            )}
+        <section className={cn('my-4 border bg-card p-4', className)}>
+            {title && <Heading>{title}</Heading>}
             {children}
         </section>
+    )
+}
+
+/** One choice from a few, as a row of equal buttons. */
+export function Choice<T extends string | number>({
+    label,
+    options,
+    value,
+    onChange,
+}: {
+    label: string
+    options: readonly (readonly [T, string])[]
+    value: T | undefined
+    onChange: (value: T) => void
+}) {
+    return (
+        <div role="group" aria-label={label} className="flex gap-1">
+            {options.map(([option, text]) => (
+                <Tap
+                    key={option}
+                    on={option === value}
+                    className="min-w-0 flex-1 px-0"
+                    onClick={() => onChange(option)}
+                >
+                    {text}
+                </Tap>
+            ))}
+        </div>
+    )
+}
+
+/** A labelled on/off setting. */
+export function Switch({
+    label,
+    note,
+    checked,
+    onChange,
+}: {
+    label: string
+    note?: string
+    checked: boolean
+    onChange: (checked: boolean) => void
+}) {
+    return (
+        <label className="flex min-h-11 cursor-pointer items-center gap-4 py-2">
+            <span className="flex-1">
+                {label}
+                {note && (
+                    <span className="block text-sm text-muted-foreground">
+                        {note}
+                    </span>
+                )}
+            </span>
+            <input
+                type="checkbox"
+                role="switch"
+                className="switch"
+                checked={checked}
+                onChange={e => onChange(e.target.checked)}
+            />
+        </label>
+    )
+}
+
+export function Tile({ label, value }: { label: string; value: ReactNode }) {
+    return (
+        <div className="border bg-card p-3">
+            <div className="text-2xl font-semibold tabular-nums">{value}</div>
+            <div className="text-xs text-muted-foreground">{label}</div>
+        </div>
     )
 }
 

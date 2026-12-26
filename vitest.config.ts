@@ -7,6 +7,6 @@ export default defineConfig({
     },
     test: {
         environment: 'node',
-        include: ['app/**/*.test.{ts,tsx}'],
+        include: ['{app,worker}/**/*.test.{ts,tsx}'],
     },
 })

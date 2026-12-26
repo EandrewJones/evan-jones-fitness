@@ -26,6 +26,7 @@ export default function BottomNav() {
                         key={tab.to}
                         to={tab.to}
                         end
+                        viewTransition
                         className={({ isActive }) =>
                             cn(
                                 'relative flex h-16 flex-col items-center justify-center gap-1 text-xs text-muted-foreground transition-[color] hover:text-foreground',

@@ -1,9 +1,15 @@
 import { useEffect } from 'react'
-import { Links, Meta, Outlet, Scripts, ScrollRestoration } from 'react-router'
+import {
+    Links,
+    Meta,
+    Outlet,
+    Scripts,
+    ScrollRestoration,
+    useLocation,
+} from 'react-router'
 import type { Route } from './+types/root'
 import BottomNav from '~/components/BottomNav'
 import Header from '~/components/Header'
-import RestBar from '~/components/RestBar'
 import SignIn from '~/components/SignIn'
 import { Toaster } from '~/components/ui/sonner'
 import { startSync, useStore } from '~/lib/store'
@@ -38,10 +44,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
             </head>
             <body className="text-[15px] leading-relaxed">
                 <div className="atmo-fog" aria-hidden />
-                <div className="relative">
-                    <Header />
-                    {children}
-                </div>
+                <div className="relative">{children}</div>
                 <Toaster position="top-center" />
                 <ScrollRestoration />
                 <Scripts />
@@ -57,15 +60,23 @@ export function HydrateFallback() {
 
 export default function App() {
     const { auth } = useStore()
+    const { pathname } = useLocation()
     useEffect(startSync, [])
+    useEffect(() => {
+        if (import.meta.env.PROD) {
+            void navigator.serviceWorker?.register('/sw.js')
+        }
+    }, [])
     if (auth === 'checking') return <Checking />
     if (auth === 'out') return <SignIn />
+    // The guided workout takes the whole screen.
+    if (pathname === '/workout') return <Outlet />
     return (
         <>
-            <main className="mx-auto max-w-xl px-4 pt-4 pb-44">
+            <Header />
+            <main className="mx-auto max-w-xl px-4 pt-4 pb-28">
                 <Outlet />
             </main>
-            <RestBar />
             <BottomNav />
         </>
     )

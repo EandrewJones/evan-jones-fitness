@@ -298,3 +298,56 @@ html:has(.sheet[open]) {
         transition: none;
     }
 }
+
+/* On/off switch (kit.tsx). */
+.switch {
+    appearance: none;
+    flex-shrink: 0;
+    width: 3.25rem;
+    height: 1.875rem;
+    border: 1px solid var(--input);
+    background: linear-gradient(
+            var(--muted-foreground),
+            var(--muted-foreground)
+        )
+        4px 50% / 1.25rem 1.25rem no-repeat;
+    cursor: pointer;
+    transition:
+        background-position 160ms,
+        border-color 160ms;
+}
+.switch:checked {
+    border-color: var(--neon);
+    background-color: var(--primary);
+    background-image: linear-gradient(var(--neon-core), var(--neon-core));
+    background-position: calc(100% - 4px) 50%;
+}
+
+/* Guided workout: each set slides in; the finish flickers on like the logo. */
+.slide-in {
+    animation: slide-in 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes slide-in {
+    from {
+        opacity: 0;
+        transform: translateX(28px);
+    }
+}
+.ring-progress {
+    transition: stroke-dashoffset 1s linear;
+}
+@media (prefers-reduced-motion: reduce) {
+    .slide-in {
+        animation: none;
+    }
+    .ring-progress,
+    .switch {
+        transition: none;
+    }
+}
+button,
+a,
+label {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+}

@@ -1,25 +1,27 @@
+import { RiFireLine } from '@remixicon/react'
 import { useState } from 'react'
-import { toast } from 'sonner'
 import { BigButton, Card, Chips, Dim, Tap } from '~/components/kit'
-import FormSheet from '~/components/FormSheet'
-import MoveCard from '~/components/MoveCard'
 import RowSession from '~/components/RowSession'
-import { skipRest } from '~/lib/rest'
+import StrengthPlan from '~/components/StrengthPlan'
+import Summary, { StepBack } from '~/components/Summary'
+import WeekStrip from '~/components/WeekStrip'
 import {
-    addSession,
-    getStore,
+    finishSession,
     updateDraft,
+    updateSession,
     useStore,
     useToday,
 } from '~/lib/store'
+import { weekStreak } from '~/lib/stats'
+import { stopTimer } from '~/lib/timer'
 import {
-    activeMoves,
+    blankDraft,
     draftFor,
+    kneeCheckFor,
     niceDate,
-    sessionFrom,
     TYPES,
-    weekCount,
     type Draft,
+    type Session,
     type SessionType,
 } from '~/lib/training'
 
@@ -28,42 +30,59 @@ export default function Today() {
     const today = useToday()
     const draft = draftFor(state, today)
     const { type, planned } = draft
+    const streak = weekStreak(state.log, today, state.prefs.goal)
+    const logged = state.log.find(s => s.id === draft.sessionId)
 
     return (
         <>
-            <h1 className="text-2xl font-semibold">{niceDate(today)}</h1>
-            <Dim>
-                Today: <b className="text-foreground">{TYPES[type]}</b>
-                {type !== planned && ` (planned: ${TYPES[planned]})`} ·{' '}
-                {weekCount(state.log, today)} of 6 this week
-            </Dim>
+            <div className="flex items-center justify-between">
+                <h1 className="text-2xl font-semibold">{niceDate(today)}</h1>
+                {streak > 0 && (
+                    <span className="flex items-center gap-1 text-sm text-neon">
+                        <RiFireLine className="size-4" />
+                        {streak}-week streak
+                    </span>
+                )}
+            </div>
+            <WeekStrip log={state.log} today={today} />
+            <KneeCheck today={today} />
             {state.prefs.flare && (
                 <div className="my-3 border-l-2 border-destructive bg-destructive/10 p-3 text-sm">
-                    <b>Flare-up mode is on.</b> No squats. Keep deadlifts,
-                    bridges, upper body and hip work. Row easy at a short slide
-                    only if pain-free, otherwise walk on flat ground. No
-                    intervals. Turn it off in Settings once stairs are
+                    <b>Flare-up mode is on.</b> Nothing here loads the knee. Row
+                    easy at a short slide only if pain-free, otherwise walk on
+                    flat ground. Turn it off in Settings once stairs are
                     pain-free.
                 </div>
             )}
+            {type !== planned && !draft.finished && (
+                <Dim>Instead of {TYPES[planned].toLowerCase()}</Dim>
+            )}
             {draft.finished ? (
-                <Card>
-                    <h3 className="font-semibold">Session logged ✓</h3>
-                    <Dim>{TYPES[type]} saved to your history.</Dim>
-                </Card>
+                logged ? (
+                    <Summary session={logged} />
+                ) : (
+                    <Card>
+                        <h2 className="font-semibold">Done for today</h2>
+                    </Card>
+                )
             ) : type === 'off' ? (
                 <Card>
-                    <h3 className="font-semibold">Rest day</h3>
-                    <Dim>Nothing scheduled. An easy walk is fine.</Dim>
+                    <h2 className="text-2xl font-semibold">Rest day</h2>
+                    <Dim>
+                        This is when you get stronger. An easy walk is fine.
+                    </Dim>
                 </Card>
+            ) : type === 'strength' ? (
+                <StrengthPlan draft={draft} />
             ) : (
                 <>
-                    {type === 'strength' ? (
-                        <StrengthSession draft={draft} />
-                    ) : (
-                        <RowSession key={type} type={type} draft={draft} />
-                    )}
-                    <BigButton onClick={() => finish(today)}>
+                    <RowSession key={type} type={type} draft={draft} />
+                    <BigButton
+                        onClick={() => {
+                            finishSession()
+                            window.scrollTo(0, 0)
+                        }}
+                    >
                         Finish and log session
                     </BigButton>
                 </>
@@ -73,92 +92,30 @@ export default function Today() {
     )
 }
 
-function finish(today: string) {
-    const state = getStore()
-    const draft = draftFor(state, today)
-    const session = sessionFrom(state, draft, crypto.randomUUID())
-    if (!session) {
-        toast('Tick at least one set first')
-        return
-    }
-    addSession(session)
-    updateDraft(() => ({ finished: true }))
-    skipRest()
-    window.scrollTo(0, 0)
-    toast('Session logged')
-}
-
-function StrengthSession({ draft }: { draft: Draft }) {
-    const { prefs } = useStore()
+/** Asks once, the day after: the knee rules hang on that answer. */
+function KneeCheck({ today }: { today: string }) {
+    const { log } = useStore()
+    const due = kneeCheckFor(log, today)
+    const [sore, setSore] = useState<Session | null>(null)
+    if (sore) return <StepBack session={sore} />
+    if (!due) return null
+    const answer = (kneeNext: 'ok' | 'sore') =>
+        updateSession(due.id, { kneeNext })
     return (
-        <>
-            {!prefs.equipment.kb && (
-                <Dim>
-                    No kettlebell selected, so today uses band and bodyweight
-                    versions. Update your equipment in Settings when it arrives.
-                </Dim>
-            )}
-            <Card title="Warm-up · 5 min">
-                <p className="mb-3">
-                    15 banded clamshells per side, 10 glute bridges, 10 banded
-                    lateral steps each way.
-                </p>
-                <Chips>
-                    {draft.warm.map((done, i) => (
-                        <Tap
-                            key={i}
-                            on={done}
-                            onClick={() =>
-                                updateDraft(d => ({
-                                    warm: d.warm.map((w, j) =>
-                                        j === i ? !w : w
-                                    ),
-                                }))
-                            }
-                        >
-                            Round {i + 1}
-                            {done && ' ✓'}
-                        </Tap>
-                    ))}
-                </Chips>
-                <div className="mt-3">
-                    <Chips>
-                        <FormSheet
-                            form="clam"
-                            title="Clamshell"
-                            label="Clamshell form"
-                        />
-                        <FormSheet
-                            form="bridge"
-                            title="Glute bridge"
-                            label="Glute bridge form"
-                        />
-                        <FormSheet
-                            form="latstep"
-                            title="Lateral steps"
-                            label="Lateral steps form"
-                        />
-                    </Chips>
-                </div>
-            </Card>
-            {[1, 2, 3].map(pair => {
-                const moves = activeMoves(prefs).filter(m => m.pair === pair)
-                return (
-                    <Card
-                        key={pair}
-                        title={`Pair ${pair} · ${moves.length > 1 ? 'alternate, ' : ''}rest ~60 s`}
-                    >
-                        {moves.map(move => (
-                            <MoveCard key={move.id} move={move} draft={draft} />
-                        ))}
-                    </Card>
-                )
-            })}
-            <Dim className="mb-4">
-                Stop each set with 1–3 good reps left. Pain above 3 out of 10:
-                reduce depth or load, or skip the move.
-            </Dim>
-        </>
+        <Card>
+            <p className="mb-3">How is the knee since {niceDate(due.date)}?</p>
+            <div className="grid grid-cols-2 gap-2">
+                <Tap onClick={() => answer('ok')}>Back to normal</Tap>
+                <Tap
+                    onClick={() => {
+                        answer('sore')
+                        setSore(due)
+                    }}
+                >
+                    Still sore
+                </Tap>
+            </div>
+        </Card>
     )
 }
 
@@ -167,15 +124,12 @@ function Swap({ draft }: { draft: Draft }) {
 
     function choose(type: SessionType) {
         setOpen(false)
+        stopTimer()
         // A fresh draft. `swapped` keeps the schedule from changing it back.
-        updateDraft(() => ({
+        updateDraft(d => ({
+            ...blankDraft(d.date, d.planned),
             type,
             swapped: true,
-            finished: false,
-            sets: {},
-            warm: [false, false],
-            minutes: null,
-            meters: '',
         }))
         window.scrollTo(0, 0)
     }
@@ -183,16 +137,20 @@ function Swap({ draft }: { draft: Draft }) {
     return (
         <>
             <div className="mt-5 text-center">
-                <Tap aria-expanded={open} onClick={() => setOpen(!open)}>
+                <Tap
+                    variant="ghost"
+                    aria-expanded={open}
+                    onClick={() => setOpen(!open)}
+                >
                     {open
                         ? 'Close'
                         : draft.finished
                           ? 'Log another session today'
-                          : 'Not doing this today?'}
+                          : 'Do something else today'}
                 </Tap>
             </div>
             {open && (
-                <Card title="Do this instead">
+                <Card>
                     <Chips>
                         {(Object.keys(TYPES) as SessionType[]).map(type => (
                             <Tap
@@ -204,7 +162,6 @@ function Swap({ draft }: { draft: Draft }) {
                             </Tap>
                         ))}
                     </Chips>
-                    <Dim>A swap is logged along with what was planned.</Dim>
                 </Card>
             )}
         </>

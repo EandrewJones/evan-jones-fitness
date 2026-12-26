@@ -1,13 +1,17 @@
 import { useEffect, useState } from 'react'
+import { FORMS, type FormId } from '~/lib/forms'
 import { limbs, poseAt, type Form, type Point, type Pose } from '~/lib/figure'
 
 /** An exercise demonstrated by a looping stick figure. */
 export default function Figure({
     form,
     playing,
+    className,
 }: {
     form: Form
     playing: boolean
+    /** Sets the size: the figure fills it. */
+    className: string
 }) {
     const [ms, setMs] = useState(0)
 
@@ -22,19 +26,26 @@ export default function Figure({
     }, [playing])
 
     return (
-        <div className="my-3 border bg-background">
-            {/* Without motion, the start and end positions say the most. */}
-            <div className="motion-reduce:hidden">
+        <div className={className}>
+            <div className="h-full motion-reduce:hidden">
                 <Drawing form={form} pose={poseAt(form, ms)} />
             </div>
-            <div className="hidden grid-cols-2 motion-reduce:grid">
+            {/* Without motion, the start and end positions say the most. */}
+            <div className="hidden h-full grid-cols-2 motion-reduce:grid">
                 <Drawing form={form} pose={form.frames[0]} />
-                <Drawing
-                    form={form}
-                    pose={form.frames[form.frames.length - 1]}
-                />
+                <Drawing form={form} pose={form.frames.at(-1)!} />
             </div>
         </div>
+    )
+}
+
+/** A small still of an exercise at its most telling position. */
+export function Thumbnail({ form: id }: { form: FormId }) {
+    const form: Form = FORMS[id]
+    return (
+        <span className="block h-12 w-15 shrink-0 border bg-background">
+            <Drawing form={form} pose={form.frames.at(-1)!} />
+        </span>
     )
 }
 
@@ -59,11 +70,7 @@ function Line({ points, className }: { points: Point[]; className: string }) {
 function Drawing({ form, pose }: { form: Form; pose: Pose }) {
     const body = limbs(form, pose)
     return (
-        <svg
-            viewBox="0 0 200 160"
-            className="block max-h-60 w-full"
-            aria-hidden
-        >
+        <svg viewBox="0 0 200 160" className="block h-full w-full" aria-hidden>
             {!form.noGround && (
                 <path d="M6 148H194" className="stroke-border stroke-2" />
             )}
@@ -148,6 +155,14 @@ function Props({ form, pose, arm }: { form: Form; pose: Pose; arm: Point[] }) {
                         key={i}
                         className={BAND}
                         points={[hand, [pose.ankle[0] + 4, pose.ankle[1]]]}
+                    />
+                )
+            case 'bandhands':
+                return (
+                    <Line
+                        key={i}
+                        className={BAND}
+                        points={[hand, pose.farHand ?? hand]}
                     />
                 )
             case 'bandfeet': {

@@ -4,10 +4,16 @@ import {
     passwordMatches,
     sessionCookie,
 } from './auth'
+import { publicKey } from './push'
+import { notify, removeSubscription, sendDueReminders } from './reminders'
+
+const SITE = 'https://fitness.evanjones.dev'
 
 interface Env {
     DB: D1Database
     PASSWORD?: string
+    /** Private JWK that signs push notifications. */
+    VAPID_KEY?: string
 }
 
 const MAX_BODY = 100_000
@@ -82,7 +88,60 @@ async function deleteSession(db: D1Database, id: string) {
     return reply({ ok: true })
 }
 
+async function pushRoutes(route: string, request: Request, env: Env) {
+    if (!env.VAPID_KEY) return reply({ error: 'VAPID_KEY is not set' }, 500)
+    if (route === 'GET /api/push') {
+        return reply({ key: publicKey(env.VAPID_KEY) })
+    }
+    if (route === 'POST /api/push/test') {
+        const sent = await notify(
+            env.DB,
+            {
+                kind: 'test',
+                title: 'Notifications work',
+                body: 'See you at the next workout.',
+                url: '/',
+            },
+            env.VAPID_KEY,
+            SITE
+        )
+        return reply({ sent })
+    }
+    const body = await readObject(request)
+    const { endpoint, p256dh, auth } = body ?? {}
+    if (typeof endpoint !== 'string' || !endpoint.startsWith('https://')) {
+        return reply({ error: 'Bad request' }, 400)
+    }
+    if (route === 'DELETE /api/push') {
+        await removeSubscription(env.DB, endpoint)
+        return reply({ ok: true })
+    }
+    if (
+        route === 'PUT /api/push' &&
+        typeof p256dh === 'string' &&
+        typeof auth === 'string'
+    ) {
+        await env.DB.prepare(
+            'INSERT OR REPLACE INTO push_subscriptions (endpoint, p256dh, auth) VALUES (?, ?, ?)'
+        )
+            .bind(endpoint, p256dh, auth)
+            .run()
+        return reply({ ok: true })
+    }
+    return reply({ error: 'Bad request' }, 400)
+}
+
 export default {
+    async scheduled(controller, env) {
+        if (!env.VAPID_KEY) return
+        await sendDueReminders(
+            env.DB,
+            env.VAPID_KEY,
+            SITE,
+            new Date(controller.scheduledTime)
+        )
+    },
+
     async fetch(request, env) {
         // Fail closed if the secret was never set.
         if (!env.PASSWORD) return reply({ error: 'PASSWORD is not set' }, 500)
@@ -108,6 +167,9 @@ export default {
         }
         if (route === 'GET /api/state') return getState(env.DB)
         if (route === 'PUT /api/prefs') return putPrefs(request, env.DB)
+        if (/^\S+ \/api\/push(\/test)?$/.test(route)) {
+            return pushRoutes(route, request, env)
+        }
         const session = route.match(
             /^(PUT|DELETE) \/api\/sessions\/([\w-]{1,64})$/
         )

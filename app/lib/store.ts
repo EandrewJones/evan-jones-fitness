@@ -4,8 +4,10 @@
 import { useSyncExternalStore } from 'react'
 import {
     DEFAULT_PREFS,
+    withDefaults,
     draftFor,
     isoDate,
+    sessionFrom,
     type Draft,
     type Prefs,
     type Session,
@@ -41,7 +43,7 @@ function load(): Store {
         return {
             auth: 'in',
             sync: 'pending',
-            prefs: { ...DEFAULT_PREFS, ...saved.prefs },
+            prefs: withDefaults(saved.prefs),
             log: saved.log,
             outbox: saved.outbox,
         }
@@ -107,11 +109,21 @@ export function updateDraft(patch: (draft: Draft) => Partial<Draft>) {
     updatePrefs({ draft: { ...draft, ...patch(draft) } })
 }
 
+export function setLevel(moveId: string, level: number) {
+    updatePrefs({ levels: { ...store.prefs.levels, [moveId]: level } })
+}
+
 function withSessions(log: Session[], changes: Store['outbox']['sessions']) {
     const kept = log.filter(s => !(s.id in changes))
     const added = Object.values(changes).filter(s => s !== null)
-    // Stable, so a day's sessions keep the order they were logged in.
-    return [...kept, ...added].sort((a, b) => a.date.localeCompare(b.date))
+    const place = (s: Session) => {
+        const i = log.findIndex(old => old.id === s.id)
+        return i < 0 ? log.length : i
+    }
+    // Within a day: the order they were logged in, also after an edit.
+    return [...kept, ...added].sort(
+        (a, b) => a.date.localeCompare(b.date) || place(a) - place(b)
+    )
 }
 
 function changeSessions(changes: Store['outbox']['sessions']) {
@@ -127,7 +139,21 @@ function changeSessions(changes: Store['outbox']['sessions']) {
 }
 
 export const addSession = (s: Session) => changeSessions({ [s.id]: s })
+export function updateSession(id: string, patch: Partial<Session>) {
+    const session = store.log.find(s => s.id === id)
+    if (session) addSession({ ...session, ...patch })
+}
 export const deleteSession = (id: string) => changeSessions({ [id]: null })
+
+/** Logs today's draft. False if there is nothing to log yet. */
+export function finishSession() {
+    const draft = draftFor(store, isoDate(new Date()))
+    const session = sessionFrom(store, draft, crypto.randomUUID(), Date.now())
+    if (!session) return false
+    addSession(session)
+    updateDraft(() => ({ finished: true, sessionId: session.id }))
+    return true
+}
 
 export function importBackup({ prefs, log }: State) {
     changeSessions(Object.fromEntries(log.map(s => [s.id, s])))
@@ -138,7 +164,7 @@ export function importBackup({ prefs, log }: State) {
 
 class SignedOut extends Error {}
 
-async function api(method: string, path: string, body?: unknown) {
+export async function api(method: string, path: string, body?: unknown) {
     const res = await fetch(`/api/${path}`, {
         method,
         headers: body ? { 'Content-Type': 'application/json' } : {},
@@ -180,8 +206,16 @@ async function pull() {
         prefs:
             store.outbox.prefs || !server.prefs
                 ? store.prefs
-                : { ...DEFAULT_PREFS, ...server.prefs },
+                : withDefaults(server.prefs),
     })
+}
+
+/** Reminders follow the phone's time zone when it travels. */
+function syncTimeZone() {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone
+    const { reminders } = store.prefs
+    if (tz && tz !== reminders.tz)
+        updatePrefs({ reminders: { ...reminders, tz } })
 }
 
 const isDirty = () =>
@@ -204,7 +238,10 @@ export async function sync(refresh = true): Promise<void> {
     running = (async () => {
         try {
             await push()
-            if (refresh) await pull()
+            if (refresh) {
+                await pull()
+                syncTimeZone()
+            }
             set({ sync: isDirty() ? 'pending' : 'synced' })
             if (isDirty()) scheduleSync()
         } catch (error) {
