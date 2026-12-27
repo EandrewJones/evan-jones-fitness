@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { limbs, poseAt, type Form } from './figure'
 import { FORMS } from './forms'
+import { DEFAULT_FUEL, fuelPlan, proteinPortion, type Fuel } from './fuel'
 import { findMove, MOVES, MUSCLES } from './moves'
 import { bedtime, toTime } from './mornings'
 import { dueNudges, missedBefore, sampleNudges } from './nudges'
@@ -314,6 +315,49 @@ describe('the library', () => {
             )
             expect(free, muscle).not.toEqual([])
         }
+    })
+})
+
+describe('food and water', () => {
+    const fuel: Fuel = { ...DEFAULT_FUEL, kg: 80 }
+    const on = (more = {}) => state({ fuel, ...more })
+    const times = (s: State, date: string) =>
+        Object.fromEntries(fuelPlan(s, fuel, date).map(x => [x.id, x.at]))
+
+    it('fits the day around training and bedtime', () => {
+        expect(times(on(), MON)).toEqual({
+            wake: '06:00',
+            before: '06:45',
+            breakfast: '08:30',
+            lunch: '12:30',
+            coffee: '13:00',
+            snack: '15:30',
+            dinner: '18:30',
+            evening: '20:30',
+        })
+        const rest = times(on(), '2026-12-27')
+        expect(rest.before).toBeUndefined()
+        expect(rest.breakfast).toBe('07:30')
+    })
+
+    it('sizes protein by body weight, within sensible limits', () => {
+        expect([40, 60, 80, 100, 200].map(proteinPortion)).toEqual([
+            20, 25, 30, 40, 50,
+        ])
+    })
+
+    it('reminds only when turned on, and about water only when behind', () => {
+        const sent = (s: State, time: string) =>
+            dueNudges(s, MON, time).map(n => n.kind)
+        expect(sent(state(), '12:30')).toEqual([])
+        expect(sent(on(), '09:10')).toEqual(['breakfast'])
+        expect(sent(on(), '12:30')).toEqual(['lunch'])
+        expect(sent(on(), '15:30')).toEqual(['water'])
+        const drunk = { intake: { [MON]: { ml: 1500, protein: 2 } } }
+        expect(sent(on(drunk), '15:30')).toEqual([])
+        const quiet = on({ fuel: { ...fuel, remind: false } })
+        expect(sent(quiet, '12:30')).toEqual([])
+        expect(sampleNudges(on(), MON)).toHaveLength(9)
     })
 })
 

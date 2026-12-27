@@ -27,3 +27,11 @@ The Worker itself needs two secrets: `PASSWORD`, and `VAPID_KEY`, a private P-25
 - Longer before strength work: bending stress on the lumbar discs is [much higher early in the morning](https://pubmed.ncbi.nlm.nih.gov/3589804). The 45 minutes is a judgement, not a published figure.
 - After a bad night, train anyway but ease off intervals: performance drops [about 7.6% overall, mostly later in the day](https://pmc.ncbi.nlm.nih.gov/articles/PMC9584849/), and [high-intensity work suffers most](https://pmc.ncbi.nlm.nih.gov/articles/PMC11246080).
 - Same time every day: linked to [stronger exercise habits](https://pmc.ncbi.nlm.nih.gov/articles/PMC8764567), though the evidence is observational.
+
+## Where the food and water advice comes from
+
+- Protein: 1.4 to 2.0 g per kg a day, at least 20 g at a time, every 3 to 4 hours ([ISSN position stand, 2017](https://pubmed.ncbi.nlm.nih.gov/28642676/)). The app uses 1.6 g per kg over four portions.
+- Drinks: about [3.7 L of water a day for men and 2.7 L for women](https://www.nationalacademies.org/news/2004/02/report-sets-dietary-intake-levels-for-water-salt-and-potassium-to-maintain-health-and-reduce-chronic-disease-risk), a fifth of it from food.
+- Training before breakfast: eating first helps sessions over an hour, [not shorter ones](https://pmc.ncbi.nlm.nih.gov/articles/PMC8794783).
+- Coffee: a cup within [8.8 hours of bedtime](https://www.pubmed.gov/36870101/) shortens sleep; the app rounds up to 9.
+- The glass on waking, the meal times and easing off before bed are judgement, not published figures.

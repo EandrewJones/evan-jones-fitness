@@ -72,10 +72,10 @@ export default function Notifications() {
         // Until the last one is out.
         setTimeout(() => setTesting(false), 30_000)
         try {
-            const sent = await testPush()
+            const messages = await testPush()
             toast(
-                sent
-                    ? 'Six are coming, 5 seconds apart. Lock your phone now.'
+                messages
+                    ? `${messages} are coming over the next 30 seconds. Lock your phone now.`
                     : 'Not delivered. Turn notifications off and on again.'
             )
         } catch {
@@ -187,7 +187,7 @@ export default function Notifications() {
                             disabled={testing}
                             onClick={() => void test()}
                         >
-                            {testing ? 'Sending…' : 'Test all six messages'}
+                            {testing ? 'Sending…' : 'Test all messages'}
                         </Tap>
                     </>
                 )}

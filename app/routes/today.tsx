@@ -1,6 +1,7 @@
 import { RiFireLine } from '@remixicon/react'
 import { useState } from 'react'
 import { BigButton, Card, Chips, Dim, Tap } from '~/components/kit'
+import FuelCard from '~/components/FuelCard'
 import SleepCheck from '~/components/SleepCheck'
 import RowSession from '~/components/RowSession'
 import StrengthPlan from '~/components/StrengthPlan'
@@ -111,6 +112,7 @@ export default function Today() {
                     </BigButton>
                 </>
             )}
+            <FuelCard today={today} />
             <Swap draft={draft} />
         </>
     )

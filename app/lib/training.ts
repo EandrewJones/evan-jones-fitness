@@ -9,6 +9,7 @@ import {
     type Move,
     type Slot,
 } from './moves'
+import type { Fuel, Intake } from './fuel'
 import { EASY_ON_KNEES, YOGA, type YogaFocus } from './yoga'
 import { FOUNDATION, ROUTINES, VARIETY, type Routine } from './routines'
 
@@ -128,6 +129,12 @@ export interface Prefs {
     reminders: Reminders
     /** Hours slept, by the date of waking. */
     sleep: Record<string, number>
+    /** Food and water advice; null when off. */
+    fuel: Fuel | null
+    /** Whether the offer to set it up was answered. */
+    fuelAsked: boolean
+    /** By date. */
+    intake: Record<string, Intake>
     levels: Record<string, number>
     weights: Record<string, number>
     draft: Draft | null
@@ -159,6 +166,9 @@ export const DEFAULT_PREFS: Prefs = {
     goal: 4,
     voice: false,
     sleep: {},
+    fuel: null,
+    fuelAsked: false,
+    intake: {},
     reminders: {
         wakeFrom: '05:00',
         wakeTo: '06:00',

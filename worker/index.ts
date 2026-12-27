@@ -138,6 +138,7 @@ async function pushRoutes(
         const { date } = localTime(new Date(), state.prefs.reminders.tz)
         const key = env.VAPID_KEY
         const [first, ...rest] = sampleNudges(state, date)
+        const gap = 25_000 / rest.length
         const sent = await notify(env.DB, user, first, key, SITE)
         // Spaced out to be told apart, and done within the 30 seconds that
         // work may go on after the reply.
@@ -145,13 +146,13 @@ async function pushRoutes(
             ctx.waitUntil(
                 (async () => {
                     for (const nudge of rest) {
-                        await scheduler.wait(5000)
+                        await scheduler.wait(gap)
                         await notify(env.DB, user, nudge, key, SITE)
                     }
                 })()
             )
         }
-        return reply({ sent })
+        return reply({ messages: sent ? rest.length + 1 : 0 })
     }
     const body = await readObject(request)
     const { endpoint, p256dh, auth } = body ?? {}

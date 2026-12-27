@@ -41,7 +41,8 @@ export async function disablePush(): Promise<PushStatus> {
     return 'off'
 }
 
+/** Resolves to how many messages are coming; 0 if none got through. */
 export async function testPush() {
-    const { sent } = await api('POST', 'push/test')
-    return sent as number
+    const { messages } = await api('POST', 'push/test')
+    return messages as number
 }

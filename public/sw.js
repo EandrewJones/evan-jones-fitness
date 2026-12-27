@@ -52,18 +52,25 @@ self.addEventListener('fetch', event => {
 self.addEventListener('push', event => event.waitUntil(show(event.data.json())))
 
 async function show({ title, body, url, kind, keep }) {
-    // A dot on the app icon while a workout is owed.
+    const isFood = tag => ['breakfast', 'lunch', 'water'].includes(tag)
+    // A dot on the app icon while a workout is owed; food doesn't change it.
     const owed = ['start', 'last', 'missed'].includes(kind)
-    const badge = owed
-        ? self.navigator.setAppBadge?.(1)
-        : self.navigator.clearAppBadge?.()
-    // Clear the day's earlier ones, so they don't pile up. Closing them rather
-    // than reusing one tag means every message alerts as a new one.
+    const badge = isFood(kind)
+        ? undefined
+        : owed
+          ? self.navigator.setAppBadge?.(1)
+          : self.navigator.clearAppBadge?.()
+    // Clear the day's earlier ones about the same thing, so they don't pile
+    // up. Closing them rather than reusing one tag means every message alerts
+    // as a new one.
     if (!keep) {
         const shown = await self.registration
             .getNotifications()
             .catch(() => [])
-        for (const old of shown) if (old.tag !== 'recap') old.close()
+        for (const old of shown) {
+            const related = isFood(old.tag) === isFood(kind)
+            if (related && old.tag !== 'recap') old.close()
+        }
     }
     await self.registration.showNotification(title, {
         body,
