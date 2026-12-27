@@ -12,6 +12,14 @@ export interface Fuel {
     /** From all drinks, in ml. */
     waterGoal: number
     remind: boolean
+    dairyFree: boolean
+    lowFodmap: boolean
+    /** Lunch has to be ready in five minutes. */
+    quickLunch: boolean
+    /** HH:MM; worth setting to just before a busy stretch. */
+    snackAt: string
+    /** What they normally have, in their words. Missing means show ideas. */
+    usual: Partial<Record<Meal, string>>
 }
 
 export const DEFAULT_FUEL: Omit<Fuel, 'kg'> = {
@@ -19,6 +27,11 @@ export const DEFAULT_FUEL: Omit<Fuel, 'kg'> = {
     coffee: true,
     waterGoal: 2500,
     remind: true,
+    dairyFree: false,
+    lowFodmap: false,
+    quickLunch: false,
+    snackAt: '15:30',
+    usual: {},
 }
 
 /** One day's tally. */
@@ -41,73 +54,175 @@ export const proteinPortion = (kg: number) =>
 
 export const litres = (ml: number) => `${+(ml / 1000).toFixed(2)} L`
 
-type Meal = 'breakfast' | 'lunch' | 'snack' | 'dinner'
+export type Meal = 'breakfast' | 'lunch' | 'snack' | 'dinner'
+
+interface Idea {
+    text: string
+    /** The strictest diet it suits. */
+    for: Diet
+    dairy?: true
+    /** Too much FODMAP in a normal portion. */
+    fodmap?: true
+    /** Five minutes, no cooking (or cooked ahead). */
+    quick?: true
+}
 
 // Each has very roughly 25 to 35 g of protein.
-const IDEAS: Record<Diet, Record<Meal, string[]>> = {
-    any: {
-        breakfast: [
-            'Greek yogurt (250 g) with oats and berries',
-            'Three eggs on toast with a small Greek yogurt',
-            'Smoked salmon and two eggs on toast',
-        ],
-        lunch: [
-            'Chicken (120 g cooked), rice and vegetables',
-            'A tin of tuna with beans and salad',
-            'Turkey and cheese sandwich with a glass of milk',
-        ],
-        snack: [
-            'Cottage cheese (200 g) and fruit',
-            'A protein shake and a banana',
-        ],
-        dinner: [
-            'Salmon (150 g), potatoes and greens',
-            'Turkey or lean beef chilli with beans',
-            'Chicken stir-fry with noodles',
-        ],
-    },
-    vegetarian: {
-        breakfast: [
-            'Greek yogurt (250 g) with oats and berries',
-            'Three eggs and beans on toast',
-        ],
-        lunch: [
-            'Tofu (200 g) stir-fry with rice',
-            'Lentil soup with cheese on toast',
-        ],
-        snack: [
-            'Cottage cheese (200 g) and fruit',
-            'A protein shake and a banana',
-        ],
-        dinner: [
-            'Paneer and chickpea curry with rice',
-            'Three-egg omelette with cheese and beans',
-        ],
-    },
-    vegan: {
-        breakfast: [
-            'Tofu (200 g) scramble on toast',
-            'Oats with soy milk and a scoop of pea protein',
-        ],
-        lunch: [
-            'Tempeh (150 g) rice bowl',
-            'Lentils (a big bowl) with quinoa and vegetables',
-        ],
-        snack: [
-            'Pea-protein shake made with soy milk',
-            'Edamame (200 g shelled)',
-        ],
-        dinner: [
-            'Tofu and edamame stir-fry with rice',
-            'Seitan with beans and vegetables',
-        ],
-    },
+const IDEAS: Record<Meal, Idea[]> = {
+    breakfast: [
+        {
+            text: 'Greek yogurt (250 g) with oats and berries',
+            for: 'vegetarian',
+            dairy: true,
+            fodmap: true,
+        },
+        {
+            text: 'Smoked salmon and two eggs on toast',
+            for: 'any',
+        },
+        { text: 'Four eggs with toast', for: 'vegetarian' },
+        { text: 'Firm tofu (200 g) scramble on toast', for: 'vegan' },
+        {
+            text: 'Oats with soy milk and a scoop of pea protein',
+            for: 'vegan',
+            fodmap: true,
+        },
+    ],
+    lunch: [
+        {
+            text: 'Leftover chicken (120 g) with microwave rice',
+            for: 'any',
+            quick: true,
+        },
+        {
+            text: 'A tin of tuna on rice cakes, with cucumber',
+            for: 'any',
+            quick: true,
+        },
+        {
+            text: 'Turkey and cheese sandwich with a glass of milk',
+            for: 'any',
+            dairy: true,
+            fodmap: true,
+            quick: true,
+        },
+        {
+            text: 'Four boiled eggs, made ahead, with rice cakes',
+            for: 'vegetarian',
+            quick: true,
+        },
+        {
+            text: 'Lentil soup with cheese on toast',
+            for: 'vegetarian',
+            dairy: true,
+            fodmap: true,
+        },
+        {
+            text: 'Cold firm tofu (200 g), soy sauce and microwave rice',
+            for: 'vegan',
+            quick: true,
+        },
+        { text: 'Tempeh (150 g) rice bowl', for: 'vegan' },
+    ],
+    snack: [
+        {
+            text: 'Cottage cheese (200 g) and fruit',
+            for: 'vegetarian',
+            dairy: true,
+            fodmap: true,
+        },
+        { text: 'A tin of tuna or salmon with rice cakes', for: 'any' },
+        { text: 'Sliced turkey (120 g) and an orange', for: 'any' },
+        { text: 'Four boiled eggs, made ahead', for: 'vegetarian' },
+        {
+            text: 'Pea-protein shake made with soy milk',
+            for: 'vegan',
+            fodmap: true,
+        },
+        { text: 'Firm tofu (200 g), cubed, with soy sauce', for: 'vegan' },
+    ],
+    dinner: [
+        { text: 'Salmon (150 g), potatoes and greens', for: 'any' },
+        { text: 'Chicken stir-fry with rice', for: 'any' },
+        {
+            text: 'Turkey or lean beef chilli with beans',
+            for: 'any',
+            fodmap: true,
+        },
+        {
+            text: 'Paneer and chickpea curry with rice',
+            for: 'vegetarian',
+            dairy: true,
+            fodmap: true,
+        },
+        { text: 'Four-egg omelette with potatoes', for: 'vegetarian' },
+        { text: 'Firm tofu (200 g) stir-fry with rice', for: 'vegan' },
+        {
+            text: 'Seitan with beans and vegetables',
+            for: 'vegan',
+            fodmap: true,
+        },
+    ],
+}
+const STRICTNESS: Diet[] = ['any', 'vegetarian', 'vegan']
+
+/** The ideas that fit someone's diet and time. */
+export function ideasFor(fuel: Fuel, meal: Meal) {
+    return IDEAS[meal].filter(
+        idea =>
+            STRICTNESS.indexOf(idea.for) >= STRICTNESS.indexOf(fuel.diet) &&
+            !(fuel.dairyFree && idea.dairy) &&
+            !(fuel.lowFodmap && idea.fodmap) &&
+            !(fuel.quickLunch && meal === 'lunch' && !idea.quick)
+    )
 }
 
 /** A different idea each day. */
-export function ideaFor(diet: Diet, meal: Meal, date: string) {
-    const ideas = IDEAS[diet][meal]
-    return ideas[Number(date.slice(-2)) % ideas.length]
+function ideaFor(fuel: Fuel, meal: Meal, date: string) {
+    const ideas = ideasFor(fuel, meal)
+    return ideas[Number(date.slice(-2)) % ideas.length].text
+}
+
+/** Small additions that lift a light meal's protein. */
+const BOOST: Record<Diet, string> = {
+    any: 'eggs, a tin of tuna or leftover chicken',
+    vegetarian: 'eggs or firm tofu',
+    vegan: 'firm tofu or tempeh',
+}
+
+// Portion advice for foods people name in their usual meals.
+const PORTION_TIPS: [RegExp, string][] = [
+    [
+        /cashew|pistachio/i,
+        'Cashews and pistachios are high FODMAP, so keep them small. Macadamias, walnuts and peanuts are easier.',
+    ],
+    [
+        /raisin|sultana/i,
+        'Raisins are fine to about a tablespoon, so stick to one serving.',
+    ],
+    [
+        /banana/i,
+        'Pick a firm banana. A ripe one is only low FODMAP up to a third.',
+    ],
+    [
+        /granola|muesli/i,
+        'Check the granola label for honey, inulin and chicory root.',
+    ],
+]
+
+/** Advice on FODMAP portions. Kept out of notifications, which others see. */
+function fodmapTip(fuel: Fuel, meal: Meal) {
+    if (!fuel.lowFodmap) return undefined
+    const usual = fuel.usual[meal] ?? ''
+    const tips = PORTION_TIPS.filter(([food]) => food.test(usual)).map(
+        ([, tip]) => tip
+    )
+    if (meal === 'dinner') {
+        tips.push(
+            'Onion and garlic are the usual culprits. Garlic-infused oil and green onion tops give the flavour without them.'
+        )
+    }
+    return tips.join(' ') || undefined
 }
 
 export interface FuelStep {
@@ -115,6 +230,8 @@ export interface FuelStep {
     at: string
     title: string
     text: string
+    /** Shown in the app only. */
+    tip?: string
 }
 
 /** The day's food and drink, in order. */
@@ -127,12 +244,22 @@ export function fuelPlan(state: State, fuel: Fuel, date: string): FuelStep[] {
     // Lights out after midnight belongs to this day's evening.
     const night = lights < 720 ? lights + 1440 : lights
     const grams = proteinPortion(fuel.kg)
-    const meal = (id: Meal, title: string, at: number, more = '') => ({
-        id,
-        at,
-        title,
-        text: `About ${grams} g of protein. ${ideaFor(fuel.diet, id, date)}, for example.${more}`,
-    })
+    const meal = (id: Meal, title: string, at: number, more = '') => {
+        const usual = fuel.usual[id]
+        const boost =
+            id === 'breakfast' && fuel.diet !== 'vegan'
+                ? 'an extra egg or two'
+                : BOOST[fuel.diet]
+        return {
+            id,
+            at,
+            title,
+            text: usual
+                ? `${usual}. For ${grams} g of protein, add ${boost} if it is light.${more}`
+                : `About ${grams} g of protein. ${ideaFor(fuel, id, date)}, for example.${more}`,
+            tip: fodmapTip(fuel, id),
+        }
+    }
     const steps = [
         {
             id: 'wake' as const,
@@ -150,16 +277,23 @@ export function fuelPlan(state: State, fuel: Fuel, date: string): FuelStep[] {
             'breakfast',
             training ? 'Refuel' : 'Breakfast',
             breakfast,
-            training ? ' Add oats, bread or fruit, and drink to thirst.' : ''
+            training ? ' Drink to thirst.' : ''
         ),
-        meal('lunch', 'Lunch', breakfast + 240, ' Half the plate vegetables.'),
+        meal(
+            'lunch',
+            fuel.quickLunch ? 'Quick lunch' : 'Lunch',
+            breakfast + 240,
+            fuel.quickLunch
+                ? ' Refill your water bottle while you are up.'
+                : ' Half the plate vegetables.'
+        ),
         fuel.coffee && {
             id: 'coffee' as const,
             at: night - COFFEE_HOURS * 60,
             title: 'Last coffee',
             text: 'Later cups cut into sleep, even if you fall asleep fine.',
         },
-        meal('snack', 'Snack and water', breakfast + 420),
+        meal('snack', 'Snack and water', toMinutes(fuel.snackAt)),
         meal(
             'dinner',
             'Dinner',

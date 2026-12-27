@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { limbs, poseAt, type Form } from './figure'
 import { FORMS } from './forms'
-import { DEFAULT_FUEL, fuelPlan, proteinPortion, type Fuel } from './fuel'
+import {
+    DEFAULT_FUEL,
+    fuelPlan,
+    ideasFor,
+    proteinPortion,
+    type Fuel,
+} from './fuel'
 import { findMove, MOVES, MUSCLES } from './moves'
 import { bedtime, toTime } from './mornings'
 import { dueNudges, missedBefore, sampleNudges } from './nudges'
@@ -338,6 +344,54 @@ describe('food and water', () => {
         const rest = times(on(), '2026-12-27')
         expect(rest.before).toBeUndefined()
         expect(rest.breakfast).toBe('07:30')
+    })
+
+    it('always has an idea that fits, whatever the diet', () => {
+        const yes = [true, false]
+        for (const diet of ['any', 'vegetarian', 'vegan'] as const)
+            for (const meal of [
+                'breakfast',
+                'lunch',
+                'snack',
+                'dinner',
+            ] as const)
+                for (const dairyFree of yes)
+                    for (const lowFodmap of yes)
+                        for (const quickLunch of yes) {
+                            const ideas = ideasFor(
+                                {
+                                    ...fuel,
+                                    diet,
+                                    dairyFree,
+                                    lowFodmap,
+                                    quickLunch,
+                                },
+                                meal
+                            )
+                            expect(ideas.length).toBeGreaterThan(0)
+                            if (dairyFree)
+                                expect(
+                                    ideas.map(i => i.text).join()
+                                ).not.toMatch(
+                                    /yogurt|cheese|paneer|glass of milk/i
+                                )
+                        }
+    })
+
+    it('uses the usual meals, and keeps FODMAP tips out of notifications', () => {
+        const mine: Fuel = {
+            ...fuel,
+            lowFodmap: true,
+            snackAt: '15:15',
+            usual: { lunch: 'Granola with cashews' },
+        }
+        const s = state({ fuel: mine })
+        const plan = fuelPlan(s, mine, MON)
+        const lunch = plan.find(x => x.id === 'lunch')!
+        expect(lunch.text).toContain('Granola with cashews')
+        expect(lunch.tip).toMatch(/Macadamias.*inulin/)
+        expect(plan.find(x => x.id === 'snack')!.at).toBe('15:15')
+        expect(JSON.stringify(sampleNudges(s, MON))).not.toMatch(/fodmap/i)
     })
 
     it('sizes protein by body weight, within sensible limits', () => {

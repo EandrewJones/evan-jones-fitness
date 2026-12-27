@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { Card, Dim, Heading, Tap } from '~/components/kit'
 import WeightField from '~/components/WeightField'
 import {
@@ -78,6 +79,7 @@ function Day({ today, fuel }: { today: string; fuel: Fuel }) {
         <Card title="Food and water">
             <p className="font-semibold">{current.title}</p>
             <Dim className="mt-1">{current.text}</Dim>
+            {current.tip && <Dim>{current.tip}</Dim>}
 
             <div className="mt-4 flex items-baseline justify-between text-sm">
                 <span>Water and other drinks</span>
@@ -149,12 +151,19 @@ function Day({ today, fuel }: { today: string; fuel: Fuel }) {
                                 <b>{step.title}</b>
                                 <span className="block text-muted-foreground">
                                     {step.text}
+                                    {step.tip && ` ${step.tip}`}
                                 </span>
                             </span>
                         </li>
                     ))}
                 </ol>
             </details>
+            <Link
+                to="/settings"
+                className="flex min-h-11 items-center text-sm text-neon"
+            >
+                Diet, usual meals and times
+            </Link>
         </Card>
     )
 }

@@ -14,6 +14,12 @@ const DIETS = [
     ['vegetarian', 'Veggie'],
     ['vegan', 'Vegan'],
 ] as const
+const MEALS = [
+    ['breakfast', 'Breakfast'],
+    ['lunch', 'Lunch'],
+    ['snack', 'Snack'],
+    ['dinner', 'Dinner'],
+] as const
 const GOALS = [2000, 2500, 3000, 3500].map(
     ml => [ml, litres(ml)] as [number, string]
 )
@@ -48,6 +54,69 @@ export default function FuelSettings() {
                         value={fuel.diet}
                         onChange={diet => set({ diet })}
                     />
+                    <Switch
+                        label="Dairy-free"
+                        checked={fuel.dairyFree}
+                        onChange={dairyFree => set({ dairyFree })}
+                    />
+                    <Switch
+                        label="Low FODMAP"
+                        note="Suitable ideas, and portion tips for your usual meals"
+                        checked={fuel.lowFodmap}
+                        onChange={lowFodmap => set({ lowFodmap })}
+                    />
+                    <Heading className="mt-4">My usual meals</Heading>
+                    <Dim>
+                        Leave one empty to get ideas instead. Reminders show
+                        what you write here.
+                    </Dim>
+                    {MEALS.map(([meal, label]) => (
+                        <label
+                            key={meal}
+                            className="mb-3 block text-sm text-muted-foreground"
+                        >
+                            {label}
+                            <input
+                                // Starts over when another device changes it.
+                                key={fuel.usual[meal]}
+                                defaultValue={fuel.usual[meal]}
+                                maxLength={100}
+                                onBlur={e => {
+                                    const text = e.target.value
+                                        .trim()
+                                        .replace(/\.+$/, '')
+                                    if (text === (fuel.usual[meal] ?? ''))
+                                        return
+                                    set({
+                                        usual: {
+                                            ...fuel.usual,
+                                            [meal]: text || undefined,
+                                        },
+                                    })
+                                }}
+                                className="mt-1 h-11 w-full border border-input bg-background px-3 text-base text-foreground"
+                            />
+                        </label>
+                    ))}
+                    <Switch
+                        label="Quick lunches"
+                        note="Five minutes, no cooking"
+                        checked={fuel.quickLunch}
+                        onChange={quickLunch => set({ quickLunch })}
+                    />
+                    <label className="flex items-center justify-between py-2">
+                        Afternoon snack at
+                        <input
+                            type="time"
+                            step={900}
+                            value={fuel.snackAt}
+                            onChange={e =>
+                                e.target.value &&
+                                set({ snackAt: e.target.value })
+                            }
+                            className="h-11 border border-input bg-background px-3 text-base"
+                        />
+                    </label>
                     <Heading className="mt-4">Drinks a day</Heading>
                     <Choice
                         label="Water goal"

@@ -321,8 +321,8 @@ function fuelTexts(state: State, date: string) {
             at: lunch.at,
             text: [
                 coffee
-                    ? `Lunch. Last coffee by ${sayTime(coffee.at)}`
-                    : 'Lunch',
+                    ? `${lunch.title}. Last coffee by ${sayTime(coffee.at)}`
+                    : lunch.title,
                 lunch.text,
             ] as Text,
         },
