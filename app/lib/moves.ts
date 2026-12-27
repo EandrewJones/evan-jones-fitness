@@ -18,6 +18,10 @@ export const MUSCLES = [
     'Back',
     'Arms',
     'Core',
+    'Inner thighs',
+    'Shins',
+    'Rotator cuff',
+    'Grip',
 ] as const
 export type Muscle = (typeof MUSCLES)[number]
 
@@ -273,6 +277,24 @@ export const MOVES: Move[] = [
         levels: [reps('Face-down Y raise', 'proney')],
     },
     {
+        id: 'cuff',
+        slot: 'pull',
+        label: 'Outward rotation',
+        muscles: ['Rotator cuff', 'Shoulders'],
+        levels: [
+            reps(
+                'Side-lying arm rotation, empty hand or water bottle (per side)',
+                'cuffside',
+                { min: 12, max: 20 }
+            ),
+            reps('Band outward rotation (per side)', 'cuffband', {
+                ...BANDS,
+                min: 12,
+                max: 20,
+            }),
+        ],
+    },
+    {
         id: 'leg',
         slot: 'leg',
         label: 'Single leg',
@@ -329,6 +351,46 @@ export const MOVES: Move[] = [
         levels: [reps('Low step-up (per side)', 'stepup')],
     },
     {
+        id: 'adductor',
+        slot: 'leg',
+        label: 'Inner-thigh raise',
+        muscles: ['Inner thighs'],
+        levels: [
+            reps('Side-lying inner-thigh raise (per side)', 'innerraise', {
+                min: 10,
+                max: 20,
+            }),
+        ],
+    },
+    {
+        id: 'copenhagen',
+        slot: 'leg',
+        label: 'Copenhagen plank',
+        muscles: ['Inner thighs', 'Core'],
+        loadsKnee: true,
+        after: { move: 'core', level: 1 },
+        levels: [
+            hold(
+                'Copenhagen plank, knee on bench (per side)',
+                'copenhagen',
+                10,
+                30
+            ),
+        ],
+    },
+    {
+        id: 'tibialis',
+        slot: 'leg',
+        label: 'Shin raise',
+        muscles: ['Shins'],
+        levels: [
+            reps('Shin raise, back against a wall', 'tibraise', {
+                min: 12,
+                max: 25,
+            }),
+        ],
+    },
+    {
         id: 'core',
         slot: 'core',
         label: 'Side plank',
@@ -364,8 +426,19 @@ export const MOVES: Move[] = [
         id: 'carry',
         slot: 'core',
         label: 'Suitcase carry',
-        muscles: ['Core', 'Arms'],
+        muscles: ['Core', 'Grip'],
         levels: [hold('Suitcase carry (per side)', 'carry', 30, 60, ['kb'])],
+    },
+    {
+        id: 'grip',
+        slot: 'core',
+        label: 'Grip',
+        muscles: ['Grip', 'Arms'],
+        levels: [
+            hold('Towel squeeze (per side)', 'towel', 15, 30),
+            hold('Kettlebell hold (per side)', 'kbhold', 20, 45, ['kb']),
+            hold('Dead hang', 'hang', 15, 45, ['bar']),
+        ],
     },
     {
         id: 'plank',

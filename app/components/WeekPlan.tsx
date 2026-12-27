@@ -1,4 +1,4 @@
-import { Card, Dim } from '~/components/kit'
+import { Fold, Dim } from '~/components/kit'
 import { ROUTINES } from '~/lib/routines'
 import { updatePrefs, useStore } from '~/lib/store'
 import { TYPES, type Day, type SessionType } from '~/lib/training'
@@ -14,7 +14,10 @@ const toDay = (value: string): Day => {
 export default function WeekPlan() {
     const { week } = useStore().prefs
     return (
-        <Card title="My week">
+        <Fold
+            title="My week"
+            hint={`${week.filter(d => d.type !== 'off').length} training days`}
+        >
             {[1, 2, 3, 4, 5, 6, 0].map(i => (
                 <label
                     key={i}
@@ -49,6 +52,6 @@ export default function WeekPlan() {
                 </label>
             ))}
             <Dim>Plain “Strength” days take turns through the routines.</Dim>
-        </Card>
+        </Fold>
     )
 }

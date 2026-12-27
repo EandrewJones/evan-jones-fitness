@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
-import { Card, Choice, Dim, Heading, Switch, Tap } from '~/components/kit'
+import { Fold, Choice, Dim, Heading, Switch, Tap } from '~/components/kit'
 import {
     disablePush,
     enablePush,
@@ -86,7 +86,10 @@ export default function Notifications() {
     const help = status && HELP[status]
     return (
         <>
-            <Card title="Mornings">
+            <Fold
+                title="Mornings"
+                hint={`Done by ${sayTime(reminders.doneBy)}`}
+            >
                 <Time
                     label="Up between"
                     value={reminders.wakeFrom}
@@ -115,8 +118,19 @@ export default function Notifications() {
                     Lights out by {sayTime(bedtime(reminders).lightsOut)}, so
                     even the earliest wake-up gets enough.
                 </Dim>
-            </Card>
-            <Card title="Notifications">
+            </Fold>
+            <Fold
+                title="Notifications"
+                hint={
+                    paused
+                        ? 'Paused'
+                        : status === 'on'
+                          ? 'On'
+                          : status
+                            ? 'Off'
+                            : ''
+                }
+            >
                 {help ? (
                     <Dim className="my-0">{help}</Dim>
                 ) : (
@@ -177,7 +191,7 @@ export default function Notifications() {
                         </Tap>
                     </>
                 )}
-            </Card>
+            </Fold>
         </>
     )
 }

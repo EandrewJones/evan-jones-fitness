@@ -9,7 +9,13 @@ function fillServiceWorker(client: string) {
         .readdirSync(path.join(client, 'assets'))
         .filter(f => /\.(js|css)$|latin-(wght|400)-normal.*\.woff2$/.test(f))
         .map(f => `/assets/${f}`)
-    const files = ['/', '/favicon.svg', '/apple-touch-icon.png', ...assets]
+    const files = [
+        '/',
+        '/favicon.svg',
+        '/icon-192.png',
+        '/badge-96.png',
+        ...assets,
+    ]
     const html = fs.readFileSync(path.join(client, 'index.html'))
     const version = createHash('sha256')
         .update(html)

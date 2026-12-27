@@ -13,5 +13,6 @@ Workout tracker for one household at fitness.evanjones.dev. See README.md for co
 - `public/sw.js`: offline app shell and push display. The build lists the files to cache (`react-router.config.ts`); it is registered only in production builds.
 - Push: `worker/push.ts` (RFC 8291 encryption, VAPID), `worker/reminders.ts` (cron every 5 minutes, each nudge once a day). To run the cron locally: `curl "localhost:8787/cdn-cgi/handler/scheduled"`.
 - `worker/`: `/api/*` only; everything else is a static asset. `auth.ts`: the owner (`OWNER`) signs in with the `PASSWORD` secret and adds other people in Settings; everyone's rows are keyed by `user`, so every query must filter on it. Changing `PASSWORD` invalidates the others' passphrases.
-- Schema changes: add a numbered file in `migrations/`; `pnpm run deploy` applies it.
+- Schema changes: add a numbered file in `migrations/`; the deploy applies it.
+- Never deploy from a computer: open a pull request, and merging to `main` deploys through GitHub Actions.
 - `app/app.css` is copied from evan-jones-dev, minus prose styles.
