@@ -45,6 +45,11 @@ export function bedtime({ wakeFrom, sleepHours }: Reminders) {
     }
 }
 
+/** Coffee this long before lights out still costs sleep. */
+const COFFEE_HOURS = 9
+export const lastCoffee = (reminders: Reminders) =>
+    toTime(toMinutes(bedtime(reminders).lightsOut) - COFFEE_HOURS * 60)
+
 /** The day's training times, or null on a rest day. */
 export function morningOf(state: State, date: string) {
     const draft = draftFor(state, date)

@@ -2,6 +2,7 @@ import { RiFireLine } from '@remixicon/react'
 import { useState } from 'react'
 import { BigButton, Card, Chips, Dim, Tap } from '~/components/kit'
 import FuelCard from '~/components/FuelCard'
+import MorningCheck from '~/components/MorningCheck'
 import SleepCheck from '~/components/SleepCheck'
 import RowSession from '~/components/RowSession'
 import StrengthPlan from '~/components/StrengthPlan'
@@ -52,6 +53,7 @@ export default function Today() {
             </div>
             <WeekStrip log={state.log} today={today} />
             {state.prefs.knee && <KneeCheck today={today} />}
+            <MorningCheck today={today} />
             <SleepCheck draft={draft} />
             {state.prefs.flare && (
                 <div className="my-3 border-l-2 border-destructive bg-destructive/10 p-3 text-sm">

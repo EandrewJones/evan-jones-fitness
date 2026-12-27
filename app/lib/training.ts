@@ -82,6 +82,27 @@ export interface Draft {
 }
 
 /** The daily rhythm and its push notifications; times are HH:MM in `tz`. */
+/** How someone woke up, and the evening before. */
+export interface Morning {
+    /** 1 (groggy) to 5. */
+    energy?: number
+    bedOnTime?: boolean
+    lateCoffee?: boolean
+    lateDinner?: boolean
+    /** Finished answering. */
+    done?: boolean
+}
+
+/** Adds a day to a by-date record, keeping the last three months. */
+export const withDay = <T>(
+    days: Record<string, T>,
+    date: string,
+    value: T
+): Record<string, T> => ({
+    ...Object.fromEntries(Object.entries(days).sort().slice(-90)),
+    [date]: value,
+})
+
 export interface Reminders {
     /** Getting up happens somewhere between these. */
     wakeFrom: string
@@ -129,6 +150,8 @@ export interface Prefs {
     reminders: Reminders
     /** Hours slept, by the date of waking. */
     sleep: Record<string, number>
+    /** By date. */
+    mornings: Record<string, Morning>
     /** Food and water advice; null when off. */
     fuel: Fuel | null
     /** Whether the offer to set it up was answered. */
@@ -166,6 +189,7 @@ export const DEFAULT_PREFS: Prefs = {
     goal: 4,
     voice: false,
     sleep: {},
+    mornings: {},
     fuel: null,
     fuelAsked: false,
     intake: {},

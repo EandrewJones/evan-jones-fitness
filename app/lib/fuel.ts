@@ -1,6 +1,6 @@
 // Food and water: how much, and when in the day. Sources are in README.md.
 // General advice for healthy adults; nothing here counts calories.
-import { bedtime, morningOf, toMinutes, toTime } from './mornings'
+import { bedtime, lastCoffee, morningOf, toMinutes, toTime } from './mornings'
 import type { State } from './training'
 
 export type Diet = 'any' | 'vegetarian' | 'vegan'
@@ -43,8 +43,6 @@ export interface Intake {
 export const NO_INTAKE: Intake = { ml: 0, protein: 0 }
 
 export const PORTIONS = 4
-/** Coffee this long before lights out still costs sleep. */
-const COFFEE_HOURS = 9
 
 const round5 = (n: number) => Math.round(n / 5) * 5
 
@@ -289,7 +287,7 @@ export function fuelPlan(state: State, fuel: Fuel, date: string): FuelStep[] {
         ),
         fuel.coffee && {
             id: 'coffee' as const,
-            at: night - COFFEE_HOURS * 60,
+            at: toMinutes(lastCoffee(reminders)),
             title: 'Last coffee',
             text: 'Later cups cut into sleep, even if you fall asleep fine.',
         },

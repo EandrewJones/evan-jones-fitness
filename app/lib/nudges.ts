@@ -86,7 +86,7 @@ function wake(state: State, date: string): Text {
         ? 'Tap to log your sleep and how the knee feels.'
         : ready
           ? `You topped out on ${ready.label.toLowerCase()} last time, so go harder today.`
-          : 'Tap to log how you slept.'
+          : 'Tap to log your sleep and energy.'
     return [
         `${nameOf(state, date)} at ${sayTime(start)}`,
         `Water, daylight, walk around a bit. ${extra}`,

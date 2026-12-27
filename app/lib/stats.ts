@@ -7,6 +7,7 @@ import {
     weekStart,
     type Item,
     type Session,
+    type State,
 } from './training'
 
 export const sum = (values: number[]) => values.reduce((a, b) => a + b, 0)
@@ -103,4 +104,77 @@ export function totals(session: Session) {
 /** What finishing one more session would do for the week. */
 export function sessionsToGoal(log: Session[], today: string, goal: number) {
     return Math.max(0, goal - weekCount(log, today))
+}
+
+export const ENOUGH_MORNINGS = 10
+/** Fewer mornings than this on one side say nothing. */
+const ENOUGH_PER_SIDE = 3
+/** Smaller gaps in the average (out of 5) are likely chance. */
+const CLEAR_GAP = 0.5
+
+export interface EnergyLink {
+    name: string
+    /** Average energy on mornings with and without it. */
+    withIt: number
+    without: number
+    days: [number, number]
+    clear: boolean
+}
+
+/** What goes with higher morning energy, biggest difference first. */
+export function energyLinks({ log, prefs }: State): EnergyLink[] {
+    const mornings = Object.entries(prefs.mornings).filter(([, m]) => m.energy)
+    if (mornings.length < ENOUGH_MORNINGS) return []
+    const trained = new Set(log.map(s => s.date))
+    const not = (answer?: boolean) =>
+        answer === undefined ? undefined : !answer
+    type Test = (
+        date: string,
+        morning: (typeof mornings)[number][1]
+    ) => boolean | undefined
+    const tests: [string, Test][] = [
+        [
+            '7 or more hours of sleep',
+            date =>
+                prefs.sleep[date] === undefined
+                    ? undefined
+                    : prefs.sleep[date] >= 7,
+        ],
+        ['In bed on time', (_, m) => m.bedOnTime],
+        ['No late coffee', (_, m) => not(m.lateCoffee)],
+        ['Dinner well before bed', (_, m) => not(m.lateDinner)],
+        ['Trained the day before', date => trained.has(addDays(date, -1))],
+        [
+            'Enough to drink the day before',
+            date => {
+                const intake = prefs.intake[addDays(date, -1)]
+                return prefs.fuel && intake
+                    ? intake.ml >= prefs.fuel.waterGoal
+                    : undefined
+            },
+        ],
+    ]
+    return tests
+        .flatMap(([name, test]) => {
+            const energy = (wanted: boolean) =>
+                mornings
+                    .filter(([date, m]) => test(date, m) === wanted)
+                    .map(([, m]) => m.energy ?? 0)
+            const yes = energy(true)
+            const no = energy(false)
+            if (Math.min(yes.length, no.length) < ENOUGH_PER_SIDE) return []
+            const withIt = sum(yes) / yes.length
+            const without = sum(no) / no.length
+            return {
+                name,
+                withIt,
+                without,
+                days: [yes.length, no.length] as [number, number],
+                clear: Math.abs(withIt - without) >= CLEAR_GAP,
+            }
+        })
+        .sort(
+            (a, b) =>
+                Math.abs(b.withIt - b.without) - Math.abs(a.withIt - a.without)
+        )
 }

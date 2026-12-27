@@ -1,18 +1,10 @@
 import { useState } from 'react'
-import { Card, Choice, Dim, Tap } from '~/components/kit'
+import { Card, Dim, Tap } from '~/components/kit'
 import { SHORT_NIGHT } from '~/lib/mornings'
 import { blankDraft, type Draft } from '~/lib/training'
-import { updateDraft, updatePrefs, useStore } from '~/lib/store'
+import { updateDraft, useStore } from '~/lib/store'
 
-const HOURS = [
-    [4, '<5'],
-    [5, '5'],
-    [6, '6'],
-    [7, '7'],
-    [8, '8+'],
-] as const
-
-/** Asks how the night went, and eases a hard day after a short one. */
+/** Offers an easier version of a hard day after a short night. */
 export default function SleepCheck({ draft }: { draft: Draft }) {
     const { prefs } = useStore()
     const { date, type } = draft
@@ -22,27 +14,7 @@ export default function SleepCheck({ draft }: { draft: Draft }) {
         return null
     }
 
-    function answer(value: number) {
-        // Two months is plenty for the trend.
-        const kept = Object.entries(prefs.sleep).sort().slice(-60)
-        updatePrefs({
-            sleep: { ...Object.fromEntries(kept), [date]: value },
-        })
-    }
-
-    if (hours === undefined) {
-        return (
-            <Card>
-                <p className="mb-3">Hours of sleep last night?</p>
-                <Choice
-                    label="Hours of sleep"
-                    options={HOURS}
-                    value={undefined as 4 | undefined}
-                    onChange={answer}
-                />
-            </Card>
-        )
-    }
+    if (hours === undefined) return null
     const hard = type === 'intervals' || type === 'sprints'
     const express = type === 'strength' && draft.routine !== 'express'
     if (hours >= SHORT_NIGHT || (!hard && !express)) return null
