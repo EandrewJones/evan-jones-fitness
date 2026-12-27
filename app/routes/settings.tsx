@@ -1,6 +1,7 @@
 import { useRef, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { Fold, Chips, Choice, Dim, Switch, Tap } from '~/components/kit'
+import FuelSettings from '~/components/FuelSettings'
 import Notifications from '~/components/Notifications'
 import People from '~/components/People'
 import WeekPlan from '~/components/WeekPlan'
@@ -56,6 +57,7 @@ export default function Settings() {
             </Fold>
             <WeekPlan />
             <Notifications />
+            <FuelSettings />
             <Fold
                 title="Training"
                 hint={`${prefs.sets} sets, ${prefs.rest} s rest`}

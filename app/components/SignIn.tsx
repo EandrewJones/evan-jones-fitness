@@ -23,7 +23,15 @@ export default function SignIn() {
     }
 
     return (
-        <main className="mx-auto max-w-sm px-4 pt-24">
+        <main className="mx-auto max-w-sm px-4 pt-16">
+            <img src="/favicon.svg" alt="" className="mx-auto mb-5 size-24" />
+            <h1 className="logo text-center" aria-label="fitness.evanjones.dev">
+                <span className="logo-name">fitness</span>
+                <span className="logo-tld">.dev</span>
+            </h1>
+            <p className="mt-3 mb-8 text-center text-sm text-muted-foreground">
+                Train in the morning. Done for the day.
+            </p>
             <form
                 className="flex flex-col gap-3 border bg-card p-5"
                 onSubmit={event => {

@@ -1,4 +1,5 @@
 // What the push notifications say, and when. Runs in the Worker.
+import { fuelPlan, litres, type FuelStep } from './fuel'
 import { bedtime, morningOf, sayTime, toMinutes, toTime } from './mornings'
 import { muscleSets, sessionsToGoal, sum, totals, weekStreak } from './stats'
 import {
@@ -17,7 +18,17 @@ import {
 } from './training'
 
 export interface Nudge {
-    kind: 'wake' | 'start' | 'last' | 'missed' | 'bed' | 'recap' | 'test'
+    kind:
+        | 'wake'
+        | 'start'
+        | 'last'
+        | 'missed'
+        | 'breakfast'
+        | 'lunch'
+        | 'water'
+        | 'bed'
+        | 'recap'
+        | 'test'
     title: string
     body: string
     url: string
@@ -283,6 +294,56 @@ function recap(state: State, date: string): Text {
     ]
 }
 
+/** The food and drink messages, with their times. */
+function fuelTexts(state: State, date: string) {
+    const { fuel, intake } = state.prefs
+    if (!fuel) return []
+    const plan = fuelPlan(state, fuel, date)
+    const step = (id: FuelStep['id']) => plan.find(s => s.id === id)
+    const breakfast = step('breakfast')!
+    const lunch = step('lunch')!
+    const snack = step('snack')!
+    const coffee = step('coffee')
+    const trained = state.log.some(s => s.date === date)
+    const ml = intake[date]?.ml ?? 0
+    return [
+        {
+            kind: 'breakfast' as const,
+            // After the message about a missed workout, not on top of it.
+            at: toTime(toMinutes(breakfast.at) + 30),
+            text: [
+                trained ? 'Nice work. Now refuel' : 'Breakfast',
+                breakfast.text,
+            ] as Text,
+        },
+        {
+            kind: 'lunch' as const,
+            at: lunch.at,
+            text: [
+                coffee
+                    ? `${lunch.title}. Last coffee by ${sayTime(coffee.at)}`
+                    : lunch.title,
+                lunch.text,
+            ] as Text,
+        },
+        // Nobody on track needs telling.
+        ...(ml < fuel.waterGoal * 0.6
+            ? [
+                  {
+                      kind: 'water' as const,
+                      at: snack.at,
+                      text: [
+                          'Water check',
+                          ml
+                              ? `${litres(ml)} of ${litres(fuel.waterGoal)} so far. Have a glass now, and a snack with protein.`
+                              : 'Have a glass now, and a snack with protein. Pale yellow means you are drinking enough.',
+                      ] as Text,
+                  },
+              ]
+            : []),
+    ]
+}
+
 /* ---------- when ---------- */
 
 /** The nudges to send at a local time (HH:MM). The caller sends each once. */
@@ -332,6 +393,11 @@ export function dueNudges(state: State, date: string, time: string): Nudge[] {
             () => missed(state, date)
         )
     }
+    if (prefs.fuel?.remind) {
+        for (const { kind, at, text } of fuelTexts(state, date)) {
+            offer(kind, true, at, () => text)
+        }
+    }
     const { windDown } = bedtime(reminders)
     // A wind-down after midnight is already on the morning's date.
     const tomorrow = toMinutes(windDown) < 720 ? date : addDays(date, 1)
@@ -348,7 +414,10 @@ export function dueNudges(state: State, date: string, time: string): Nudge[] {
 /** One of each real message, numbered, as the next training day would have it. */
 export function sampleNudges(state: State, today: string): Nudge[] {
     // Whatever is set up or logged today must not hide a message.
-    const s = { ...state, prefs: { ...state.prefs, draft: null } }
+    const s = {
+        ...state,
+        prefs: { ...state.prefs, draft: null, intake: {} },
+    }
     let day = today
     while (!morningOf(s, day)) day = addDays(day, 1)
     const messages: [Nudge['kind'], Text][] = [
@@ -356,6 +425,12 @@ export function sampleNudges(state: State, today: string): Nudge[] {
         ['start', start(s, day)],
         ['last', last(s, day)],
         ['missed', missed(s, day)],
+        ...(s.prefs.fuel?.remind
+            ? fuelTexts(s, day).map(({ kind, text }): [Nudge['kind'], Text] => [
+                  kind,
+                  text,
+              ])
+            : []),
         ['bed', bed(s, day)],
         ['recap', recap(s, today)],
     ]

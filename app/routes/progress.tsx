@@ -11,6 +11,7 @@ import { Thumbnail } from '~/components/Figure'
 import { Card, Dim, Heading, Tap, Tile } from '~/components/kit'
 import SessionDetails, { describe, factsOf } from '~/components/SessionDetails'
 import Sheet from '~/components/Sheet'
+import { litres } from '~/lib/fuel'
 import { MOVES, type Move } from '~/lib/moves'
 import { ROUTINES } from '~/lib/routines'
 import { YOGA } from '~/lib/yoga'
@@ -44,6 +45,7 @@ export default function Progress() {
     const muscles = Object.entries(muscleSets(log, today))
     const rowing = rowingByWeek(log, today, 8)
     const knee = log.filter(s => s.knee !== undefined).slice(-20)
+    const drinks = Object.entries(prefs.intake).sort().slice(-20)
     const nights = Object.entries(prefs.sleep).sort().slice(-20)
     const strength = MOVES.filter(m =>
         log.some(s => s.items?.some(i => i.id === m.id))
@@ -96,6 +98,18 @@ export default function Progress() {
                             `${Number(week.slice(5, 7))}/${Number(week.slice(8))}`,
                             minutes,
                         ])}
+                    />
+                </Card>
+            )}
+            {prefs.fuel && drinks.length > 1 && (
+                <Card title="Drinks per day">
+                    <TrendChart
+                        name="Drinks"
+                        max={prefs.fuel.waterGoal}
+                        points={drinks.map(([date, { ml }]) => ({
+                            value: ml,
+                            label: `${niceDate(date)}: ${litres(ml)}`,
+                        }))}
                     />
                 </Card>
             )}
