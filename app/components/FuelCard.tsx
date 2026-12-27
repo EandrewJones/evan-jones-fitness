@@ -15,6 +15,7 @@ import {
 import { sayTime } from '~/lib/mornings'
 import { updatePrefs, useStore } from '~/lib/store'
 import { useNow } from '~/lib/timer'
+import { withDay } from '~/lib/training'
 import { cn } from '~/lib/utils'
 
 /** Food and water for the day: what is next, and a quick tally. */
@@ -66,12 +67,11 @@ function Day({ today, fuel }: { today: string; fuel: Fuel }) {
     const intake = state.prefs.intake[today] ?? NO_INTAKE
 
     function add(change: Partial<Intake>) {
-        const kept = Object.entries(state.prefs.intake).sort().slice(-60)
         updatePrefs({
-            intake: {
-                ...Object.fromEntries(kept),
-                [today]: { ...intake, ...change },
-            },
+            intake: withDay(state.prefs.intake, today, {
+                ...intake,
+                ...change,
+            }),
         })
     }
 

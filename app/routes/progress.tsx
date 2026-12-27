@@ -7,6 +7,7 @@ import {
     TrendChart,
     type Point,
 } from '~/components/charts'
+import EnergyCard from '~/components/EnergyCard'
 import { Thumbnail } from '~/components/Figure'
 import { Card, Dim, Heading, Tap, Tile } from '~/components/kit'
 import SessionDetails, { describe, factsOf } from '~/components/SessionDetails'
@@ -101,6 +102,7 @@ export default function Progress() {
                     />
                 </Card>
             )}
+            <EnergyCard />
             {prefs.fuel && drinks.length > 1 && (
                 <Card title="Drinks per day">
                     <TrendChart

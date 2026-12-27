@@ -12,7 +12,7 @@ import { findMove, MOVES, MUSCLES } from './moves'
 import { bedtime, toTime } from './mornings'
 import { dueNudges, missedBefore, sampleNudges } from './nudges'
 import { ROUTINES, VARIETY } from './routines'
-import { recordsIn, weekStreak } from './stats'
+import { recordsIn, weekStreak, energyLinks } from './stats'
 import {
     blockedBy,
     DEFAULT_PREFS,
@@ -321,6 +321,40 @@ describe('the library', () => {
             )
             expect(free, muscle).not.toEqual([])
         }
+    })
+})
+
+describe('morning energy', () => {
+    const days = (n: number) =>
+        Array.from({ length: n }, (_, i) => addDays(MON, i))
+    const made = (n: number) =>
+        state({
+            sleep: Object.fromEntries(
+                days(n).map((d, i) => [d, i % 2 ? 8 : 5])
+            ),
+            mornings: Object.fromEntries(
+                days(n).map((d, i) => [
+                    d,
+                    { energy: i % 2 ? 4 : 2, lateCoffee: i === 0 },
+                ])
+            ),
+        })
+
+    it('waits for enough mornings', () => {
+        expect(energyLinks(made(9))).toEqual([])
+    })
+
+    it('compares only what has enough days on both sides', () => {
+        // Coffee was late once, and nothing was trained: neither can be judged.
+        expect(energyLinks(made(10))).toEqual([
+            {
+                name: '7 or more hours of sleep',
+                withIt: 4,
+                without: 2,
+                days: [5, 5],
+                clear: true,
+            },
+        ])
     })
 })
 
