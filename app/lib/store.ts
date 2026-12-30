@@ -12,6 +12,7 @@ import {
     type Prefs,
     type Session,
     type State,
+    plannedType,
 } from './training'
 
 // Each account has its own copy, so switching never mixes them.
@@ -177,6 +178,34 @@ export const addSession = (s: Session) => changeSessions({ [s.id]: s })
 export function updateSession(id: string, patch: Partial<Session>) {
     const session = store.log.find(s => s.id === id)
     if (session) addSession({ ...session, ...patch })
+}
+/** Logs exercise from outside the plan. One that counts replaces the day's. */
+export function logActivity(done: Omit<Session, 'id' | 'type' | 'planned'>) {
+    const { prefs, log } = store
+    const planned = plannedType(prefs, done.date)
+    const replaces =
+        done.counts !== false &&
+        planned !== 'off' &&
+        !log.some(s => s.date === done.date)
+    const session: Session = {
+        ...done,
+        id: crypto.randomUUID(),
+        type: 'other',
+        ...(replaces ? { planned } : {}),
+    }
+    addSession(session)
+    const today = isoDate(new Date())
+    const draft = draftFor(store, today)
+    // Never throws away a workout that is under way or already logged.
+    if (
+        done.date === today &&
+        done.counts !== false &&
+        !draft.finished &&
+        !draft.startedAt
+    ) {
+        void navigator.clearAppBadge?.()
+        updateDraft(() => ({ finished: true, sessionId: session.id }))
+    }
 }
 export const deleteSession = (id: string) => changeSessions({ [id]: null })
 

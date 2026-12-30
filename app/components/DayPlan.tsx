@@ -9,6 +9,7 @@ import {
     draftFor,
     estimateMinutes,
     levelOf,
+    sessionName,
     stepsOf,
     TYPES,
     workoutOf,
@@ -23,7 +24,7 @@ export default function DayPlan({ date }: { date: string }) {
     if (logged.length) {
         return logged.map(session => (
             <section key={session.id} className="mb-6">
-                <Heading>{TYPES[session.type]} · done</Heading>
+                <Heading>{sessionName(session)} · done</Heading>
                 <SessionDetails session={session} />
             </section>
         ))

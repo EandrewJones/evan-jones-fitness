@@ -23,6 +23,17 @@ export const TYPES = {
 } as const
 export type SessionType = keyof typeof TYPES
 
+/** Exercise from outside the plan. */
+export const ACTIVITIES = {
+    walk: 'Walk',
+    hike: 'Hike',
+    run: 'Run',
+    bike: 'Bike ride',
+    swim: 'Swim',
+    other: 'Other',
+} as const
+export type Activity = keyof typeof ACTIVITIES
+
 export interface Item {
     id: string
     level: number
@@ -34,7 +45,13 @@ export interface Item {
 export interface Session {
     id: string
     date: string
-    type: SessionType
+    /** 'other' is an activity from outside the plan. */
+    type: SessionType | 'other'
+    activity?: Activity
+    miles?: number
+    note?: string
+    /** False for an activity too small to count toward the week. */
+    counts?: boolean
     /** What the schedule said, when something else was done instead. */
     planned?: SessionType
     flare?: boolean
@@ -252,7 +269,14 @@ export function niceDate(date: string) {
 export const isSaturday = (date: string) => parseDate(date).getDay() === 6
 
 /** Yoga done as an extra is a bonus, not one of the week's sessions. */
-export const countsForWeek = (s: Session) => s.type !== 'yoga' || !s.planned
+export const countsForWeek = (s: Session) =>
+    s.type === 'other' ? s.counts !== false : s.type !== 'yoga' || !s.planned
+
+export function sessionName({ type, activity, note }: Session) {
+    if (type !== 'other') return TYPES[type]
+    if (activity && activity !== 'other') return ACTIVITIES[activity]
+    return note ?? 'Other activity'
+}
 
 /** Sessions since Monday that count. */
 export function weekCount(log: Session[], date: string) {
@@ -584,7 +608,10 @@ export function parseBackup(text: string): State {
     if (!Array.isArray(raw?.log)) throw new Error('Not a training log')
     const seen: Record<string, number> = {}
     const log = raw.log.map((s: Session) => {
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(s.date) || !(s.type in TYPES)) {
+        if (
+            !/^\d{4}-\d{2}-\d{2}$/.test(s.date) ||
+            !(s.type in TYPES || s.type === 'other')
+        ) {
             throw new Error('Not a training log')
         }
         const key = `${s.date}-${s.type}`
