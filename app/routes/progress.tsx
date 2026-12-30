@@ -8,6 +8,7 @@ import {
     type Point,
 } from '~/components/charts'
 import EnergyCard from '~/components/EnergyCard'
+import LogActivity from '~/components/LogActivity'
 import { Thumbnail } from '~/components/Figure'
 import { Card, Dim, Heading, Tap, Tile } from '~/components/kit'
 import SessionDetails, { describe, factsOf } from '~/components/SessionDetails'
@@ -21,7 +22,7 @@ import { addSession, deleteSession, useStore, useToday } from '~/lib/store'
 import {
     levelOf,
     niceDate,
-    TYPES,
+    sessionName,
     weekCount,
     type Session,
 } from '~/lib/training'
@@ -40,6 +41,7 @@ export default function Progress() {
                         start here.
                     </Dim>
                 </Card>
+                <LogActivity />
             </>
         )
     }
@@ -139,6 +141,7 @@ export default function Progress() {
                     />
                 </Card>
             )}
+            <LogActivity />
             <Card title="Recent sessions">
                 <ul>
                     {log
@@ -224,12 +227,12 @@ function SessionRow({ session }: { session: Session }) {
 
     return (
         <Sheet
-            title={`${TYPES[session.type]}, ${niceDate(session.date)}`}
+            title={`${sessionName(session)}, ${niceDate(session.date)}`}
             trigger={open => (
                 <button type="button" className={ROW} onClick={open}>
                     <span className="flex-1 text-sm">
                         <span className="block font-semibold">
-                            {routine?.name ?? TYPES[session.type]}
+                            {routine?.name ?? sessionName(session)}
                             {records > 0 && (
                                 <span className="font-normal text-neon-2">
                                     {' '}

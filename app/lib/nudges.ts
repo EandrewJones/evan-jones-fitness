@@ -15,6 +15,7 @@ import {
     workoutOf,
     type Reminders,
     type State,
+    type Session,
 } from './training'
 
 export interface Nudge {
@@ -58,12 +59,15 @@ function nameOf(state: State, date: string) {
         : TYPES[draft.type]
 }
 
+/** Anything but a small activity that wasn't meant to count. */
+const isReal = (s: Session) => s.counts !== false
+
 /**
  * Training days in a row that went by with nothing logged, before `date`.
  * Counts back to the last session or pause, so a new log starts at none.
  */
 export function missedBefore({ log, prefs }: State, date: string) {
-    const last = log.at(-1)?.date
+    const last = log.findLast(isReal)?.date
     if (!last) return 0
     const since = [last, prefs.reminders.pausedUntil].sort().at(-1)!
     let missed = 0
@@ -267,14 +271,11 @@ function recap(state: State, date: string): Text {
         ]
     }
     const sets = sum(week.map(s => totals(s).sets))
-    const minutesOn = (yoga: boolean) =>
-        sum(
-            week
-                .filter(s => (s.type === 'yoga') === yoga)
-                .map(s => s.minutes ?? 0)
-        )
-    const rowing = minutesOn(false)
-    const yoga = minutesOn(true)
+    const minutesOf = (sessions: Session[]) =>
+        sum(sessions.map(s => s.minutes ?? 0))
+    const yoga = minutesOf(week.filter(s => s.type === 'yoga'))
+    const other = minutesOf(week.filter(s => s.type === 'other'))
+    const rowing = minutesOf(week) - yoga - other
     const top = Object.entries(muscleSets(week, date)).sort(
         (a, b) => b[1] - a[1]
     )[0]
@@ -282,6 +283,7 @@ function recap(state: State, date: string): Text {
         sets && `${plural(sets, 'set')}, mostly ${top[0].toLowerCase()}`,
         rowing && `${rowing} min of rowing`,
         yoga && `${yoga} min of yoga`,
+        other && `${other} min of other activity`,
     ].filter(Boolean)
     const streak = weekStreak(log, date, prefs.goal)
     return [
@@ -370,7 +372,11 @@ export function dueNudges(state: State, date: string, time: string): Nudge[] {
     const draft = draftFor(state, date)
     // Something extra on a rest day is nobody's duty.
     const due = plan && draft.planned !== 'off'
-    if (due && !draft.finished && !log.some(s => s.date === date)) {
+    if (
+        due &&
+        !draft.finished &&
+        !log.some(s => s.date === date && isReal(s))
+    ) {
         const { wakeTo, doneBy } = reminders
         const waiting = !draft.startedAt
         // Skipped when it would arrive right after the start message.

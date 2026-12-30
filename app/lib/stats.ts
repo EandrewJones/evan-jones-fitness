@@ -83,7 +83,12 @@ export function rowingByWeek(log: Session[], today: string, n: number) {
         const week = addDays(weekStart(today), -7 * (n - 1 - i))
         const end = addDays(week, 7)
         const minutes = log
-            .filter(s => s.date >= week && s.date < end && s.type !== 'yoga')
+            .filter(
+                s =>
+                    s.date >= week &&
+                    s.date < end &&
+                    !['yoga', 'other'].includes(s.type)
+            )
             .map(s => s.minutes ?? 0)
         return { week, minutes: sum(minutes) }
     })

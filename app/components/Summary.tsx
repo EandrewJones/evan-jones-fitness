@@ -21,19 +21,21 @@ import {
     levelOf,
     nextLevel,
     readyToProgress,
+    sessionName,
     stepBackFrom,
-    TYPES,
     type Session,
 } from '~/lib/training'
 
-const EFFORT = [
+export const EFFORT = [
     [1, 'Easy'],
     [2, 'Fine'],
     [3, 'Good'],
     [4, 'Hard'],
     [5, 'Max'],
 ] as const
-const KNEE = [0, 1, 2, 3, 4, 5].map(n => [n, n < 5 ? `${n}` : '5+'] as const)
+export const KNEE = [0, 1, 2, 3, 4, 5].map(
+    n => [n, n < 5 ? `${n}` : '5+'] as const
+)
 
 /** What a finished session came to, and how it felt. */
 export default function Summary({ session }: { session: Session }) {
@@ -55,7 +57,7 @@ export default function Summary({ session }: { session: Session }) {
                 <span className="logo-name">Nice work</span>
             </p>
             <Dim>
-                {TYPES[session.type]} logged.{' '}
+                {sessionName(session)} logged.{' '}
                 {left > 0
                     ? `${left} more this week to hit your goal.`
                     : `Goal hit${streak > 1 ? `, ${streak} weeks running` : ''}.`}
@@ -74,6 +76,13 @@ export default function Summary({ session }: { session: Session }) {
                     </>
                 ) : session.type === 'yoga' ? (
                     <Tile label="minutes" value={session.minutes} />
+                ) : session.type === 'other' ? (
+                    <>
+                        <Tile label="minutes" value={session.minutes} />
+                        {session.miles && (
+                            <Tile label="miles" value={session.miles} />
+                        )}
+                    </>
                 ) : (
                     <>
                         <Tile label="minutes" value={session.minutes} />

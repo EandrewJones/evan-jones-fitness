@@ -12,7 +12,7 @@ import { findMove, MOVES, MUSCLES } from './moves'
 import { bedtime, toTime } from './mornings'
 import { dueNudges, missedBefore, sampleNudges } from './nudges'
 import { ROUTINES, VARIETY } from './routines'
-import { recordsIn, weekStreak, energyLinks } from './stats'
+import { recordsIn, weekStreak, energyLinks, rowingByWeek } from './stats'
 import {
     blockedBy,
     DEFAULT_PREFS,
@@ -37,6 +37,7 @@ import {
     type Reminders,
     type Session,
     type State,
+    sessionName,
 } from './training'
 
 const MON = '2026-12-21'
@@ -321,6 +322,43 @@ describe('the library', () => {
             )
             expect(free, muscle).not.toEqual([])
         }
+    })
+})
+
+describe('other activities', () => {
+    const walk = (more: Partial<Session> = {}): Session => ({
+        id: 'w',
+        date: MON,
+        type: 'other',
+        activity: 'walk',
+        minutes: 120,
+        miles: 4.5,
+        ...more,
+    })
+    const kinds = (log: Session[], time: string) =>
+        dueNudges({ ...state(), log }, MON, time).map(n => n.kind)
+
+    it('count toward the week unless marked too small', () => {
+        expect(weekCount([walk()], MON)).toBe(1)
+        expect(weekCount([walk({ counts: false })], MON)).toBe(0)
+    })
+
+    it("stop the day's reminders only when they count", () => {
+        expect(kinds([], '06:45')).toEqual(['start'])
+        expect(kinds([walk()], '06:45')).toEqual([])
+        expect(kinds([walk({ counts: false })], '06:45')).toEqual(['start'])
+    })
+
+    it('are not rowing, and survive a backup', () => {
+        expect(rowingByWeek([walk()], MON, 1)[0].minutes).toBe(0)
+        const { log } = parseBackup(JSON.stringify({ log: [walk()] }))
+        expect(log).toEqual([walk()])
+    })
+
+    it('are named by what was done', () => {
+        expect(sessionName(walk())).toBe('Walk')
+        const other = { activity: 'other', note: 'Climbing' } as const
+        expect(sessionName(walk(other))).toBe('Climbing')
     })
 })
 
